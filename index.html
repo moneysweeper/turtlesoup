@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turtle Soup | 암호화폐 스캐너</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:28px 4%;background:#090f17;color:#edf4ff;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #263343;padding-bottom:20px;font-size:19px;letter-spacing:1px}
+small,p,footer,summary{color:#9cafc5;font-size:13px}h1{letter-spacing:-1.4px;margin:28px 0 4px}h2{margin:0;font-size:21px}
+a,strong,.long{color:#55e6bc}.short{color:#ff8597}
+button,select,article,details{background:#111c29;color:inherit;border:1px solid #283749;border-radius:14px;padding:18px}
+button,select{font:inherit;padding:8px 12px;border-radius:9px;cursor:pointer}
+button:hover,button[aria-pressed=true]{border-color:#55e6bc;background:#102c2d}
+#refresh{background:#55e6bc;color:#09201c;font-weight:bold}#cards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0}
+#cards button{text-align:left;padding:15px;min-width:0}#cards b{display:block;font-size:clamp(16px,2vw,23px);margin:10px 0}
+svg{width:100%;display:block;margin:14px 0}details,footer{margin-top:16px}summary{cursor:pointer}label{color:#acbdd1;font-size:14px}
+@media(max-width:760px){#cards{grid-template-columns:repeat(2,1fr)}#cards button:last-child{grid-column:span 2}article{padding:12px}h1{font-size:26px}header{font-size:16px}}
+</style>
+<header><b><strong>◈</strong> TURTLE SOUP</b><small>Binance 현물 · USDT</small></header>
+<h1>고점·저점 반전 스캐너</h1>
+<p>영상과 대조 전인 Turtle Soup 예시 전략입니다. 모든 가격은 마지막으로 마감한 봉 기준입니다.</p>
+<nav><div><label>시간봉 <select id="tf"><option value="15m">15분</option><option value="1h" selected>1시간</option><option value="4h">4시간</option><option value="1d">1일</option></select></label>
+<label>기준 기간 <select id="period"><option value="10">10봉</option><option value="20" selected>20봉</option><option value="40">40봉</option></select></label></div>
+<div><small id="status"></small> <button id="refresh">↻ 새로고침</button></div></nav>
+<div id="cards"></div>
+<article id="panel" aria-live="polite"></article>
+<details open><summary>신호 판정 방법</summary>
+<p>마지막 마감봉을 제외한 직전 N개 봉의 최고가와 최저가를 기준으로 합니다. 마지막 봉이 최저가 아래로 내려갔다가 범위 안에서 마감하면 롱 후보, 최고가 위로 올라갔다가 범위 안에서 마감하면 숏 후보입니다. 경계에 마감하면 관망하며 양쪽 모두 돌파하면 별도로 표시합니다.</p>
+<p>점선은 현재 기준 범위입니다. 1분마다 다시 조회하며 시간은 한국 시간입니다. 숏은 하락 시나리오를 뜻합니다. <a href="https://youtu.be/7NM_fNVhla8">참고 영상 보기 ↗</a></p></details>
+<footer>분석 참고용입니다. 수익을 보장하지 않으며 주문을 실행하지 않습니다.</footer>
+<script>
+function analyze(rows,n,now){
+  const bars=rows.filter(r=>+r[6]<now).map(r=>({
+    t:+r[6]+1,o:+r[1],h:+r[2],l:+r[3],c:+r[4]
+  }))
+  if(bars.length<=n || bars.some(b=>!(b.l>0 && b.l<=Math.min(b.o,b.c) && b.h>=Math.max(b.o,b.c)))) throw Error('봉 데이터 부족')
+  const last=bars.at(-1), prior=bars.slice(-n-1,-1)
+  const high=Math.max(...prior.map(b=>b.h)), low=Math.min(...prior.map(b=>b.l))
+  const inside=last.c>low && last.c<high
+  const up=last.h>high, down=last.l<low
+  const signal=up&&down?'양방향 이탈':inside&&down?'롱 후보':inside&&up?'숏 후보':'관망'
+  return {bars,last,high,low,signal}
+}
+const $=id=>document.getElementById(id)
+const coins=['BTC','ETH','SOL','ADA','NEAR']
+const fmt=x=>x.toLocaleString('en-US',{maximumFractionDigits:8})
+const time=t=>new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
+let data={}, selected='BTC', version=0
+function chart({bars,high,low}){
+  const w=Math.max(290,$('panel').clientWidth-36), h=260
+  const list=bars.slice(-Math.max(+$('period').value+1,Math.floor((w-84)/13)))
+  const max=Math.max(...list.map(b=>b.h)), min=Math.min(...list.map(b=>b.l))
+  const y=v=>14+(max-v)/(max-min||1)*225, step=(w-84)/list.length
+  let out='<svg role="img" aria-label="마감봉 차트와 기준 고저점" viewBox="0 0 '+w+' '+h+'">'
+  for(let i=0;i<5;i++)out+='<path stroke="#243243" d="M0 '+(14+i*56)+'h'+(w-84)+'"/>'
+  list.forEach((b,i)=>{
+    const x=(i+.5)*step,color=b.c>=b.o?'#55e6bc':'#ff8597'
+    out+=`<g stroke="${color}"><title>${time(b.t)} · 시 ${b.o} 고 ${b.h} 저 ${b.l} 종 ${b.c}</title><path d="M${x} ${y(b.h)}V${y(b.l)}"/><path stroke-width="${step*.62}" d="M${x} ${y(b.o)}V${b.o===b.c?y(b.c)+1:y(b.c)}"/></g>`
+  })
+  for(const [v,color] of [[high,'#ff8597'],[low,'#55e6bc']]){
+    const label=y(v)+(v===low?8:-5)
+    out+=`<path stroke="${color}" stroke-dasharray="4 4" d="M0 ${y(v)}H${w-82}"/><text x="${w-2}" y="${label}" fill="${color}" text-anchor="end" font-size="12">${fmt(v)}</text>`
+  }
+  return out+'</svg>'
+}
+function render(){
+  $('cards').innerHTML=coins.map(s=>{
+    const d=data[s]
+    return `<button aria-pressed="${selected===s}" data-coin="${s}">${s} <small>/ USDT</small><b>${d?fmt(d.last.c):'—'}</b><span class="${d?.signal==='롱 후보'?'long':d?.signal==='숏 후보'?'short':''}">${d?.signal??(d===null?'조회 실패':'조회 중')}</span></button>`
+  }).join('')
+  const d=data[selected]
+  $('panel').innerHTML=d?`<div class="row"><h2>${selected} · ${d.signal}</h2><small>${time(d.last.t)} 마감 KST</small></div>
+  ${chart(d)}<div class="row"><small>${time(d.bars.slice(-Math.max(+$('period').value+1,Math.floor((Math.max(290,$('panel').clientWidth-36)-84)/13)))[0].t)}</small><small>최근 마감 →</small></div>
+  <div class="row"><span class="short">기준 고점 ${fmt(d.high)}</span><span class="long">기준 저점 ${fmt(d.low)}</span></div>
+  <p>마지막 봉 고가 ${fmt(d.last.h)} · 저가 ${fmt(d.last.l)} · 종가 ${fmt(d.last.c)}</p>`:d===null?'시세를 가져올 수 없습니다. 네트워크와 Binance API 접근 가능 여부를 확인하고 새로고침하세요.':'시세를 불러오는 중입니다.'
+}
+async function refresh(){
+  const id=++version, tf=$('tf').value,n=+$('period').value
+  data={}
+  $('status').textContent='조회 중'
+  render()
+  await Promise.all(coins.map(async s=>{
+    let result=null
+    try{
+      const r=await fetch('https://data-api.binance.vision/api/v3/klines?symbol='+s+'USDT&interval='+tf+'&limit=100',{cache:'no-store',signal:AbortSignal.timeout(12000)})
+      if(!r.ok)throw Error()
+      result=analyze(await r.json(),n,Date.now())
+    }catch(e){console.warn(s,e)}
+    if(id===version){data[s]=result;render()}
+  }))
+  if(id===version)$('status').textContent=Object.values(data).filter(Boolean).length+'/5 조회 · '+time(Date.now())+' KST'
+}
+$('cards').onclick=e=>{const s=e.target.closest('button')?.dataset.coin;if(s){selected=s;render()}}
+$('tf').onchange=$('period').onchange=$('refresh').onclick=refresh
+window.onresize=render
+refresh()
+setInterval(refresh,60000)
+</script></html>
