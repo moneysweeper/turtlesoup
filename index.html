@@ -26,7 +26,7 @@ svg{width:100%;display:block;margin:14px 0}details,footer{margin-top:16px}summar
 <article id="panel" aria-live="polite"></article>
 <details open><summary>신호 판정 방법</summary>
 <p>마지막 마감봉을 제외한 직전 N개 봉의 최고가와 최저가를 기준으로 합니다. 마지막 봉이 최저가 아래로 내려갔다가 범위 안에서 마감하면 롱 후보, 최고가 위로 올라갔다가 범위 안에서 마감하면 숏 후보입니다. 경계에 마감하면 관망하며 양쪽 모두 돌파하면 별도로 표시합니다.</p>
-<p>점선은 현재 기준 범위입니다. 1분마다 다시 조회하며 시간은 한국 시간입니다. 숏은 하락 시나리오를 뜻합니다. <a href="https://youtu.be/7NM_fNVhla8">참고 영상 보기 ↗</a></p></details>
+<p>점선은 현재 기준 범위입니다. 10초마다 다시 조회하며 시간은 한국 시간입니다. 숏은 하락 시나리오를 뜻합니다. <a href="https://youtu.be/7NM_fNVhla8">참고 영상 보기 ↗</a></p></details>
 <footer>분석 참고용입니다. 수익을 보장하지 않으며 주문을 실행하지 않습니다.</footer>
 <script>
 function analyze(rows,n,now){
@@ -74,15 +74,15 @@ function render(){
   <div class="row"><span class="short">기준 고점 ${fmt(d.high)}</span><span class="long">기준 저점 ${fmt(d.low)}</span></div>
   <p>마지막 봉 고가 ${fmt(d.last.h)} · 저가 ${fmt(d.last.l)} · 종가 ${fmt(d.last.c)}</p>`:d===null?'시세를 가져올 수 없습니다. 네트워크와 Binance API 접근 가능 여부를 확인하고 새로고침하세요.':'시세를 불러오는 중입니다.'
 }
-async function refresh(){
+async function refresh(background=false){
   const id=++version, tf=$('tf').value,n=+$('period').value
-  data={}
+  if(background!==true) data={}
   $('status').textContent='조회 중'
   render()
   await Promise.all(coins.map(async s=>{
     let result=null
     try{
-      const r=await fetch('https://data-api.binance.vision/api/v3/klines?symbol='+s+'USDT&interval='+tf+'&limit=100',{cache:'no-store',signal:AbortSignal.timeout(12000)})
+      const r=await fetch('https://data-api.binance.vision/api/v3/klines?symbol='+s+'USDT&interval='+tf+'&limit=100',{cache:'no-store',signal:AbortSignal.timeout(9000)})
       if(!r.ok)throw Error()
       result=analyze(await r.json(),n,Date.now())
     }catch(e){console.warn(s,e)}
@@ -94,5 +94,5 @@ $('cards').onclick=e=>{const s=e.target.closest('button')?.dataset.coin;if(s){se
 $('tf').onchange=$('period').onchange=$('refresh').onclick=refresh
 window.onresize=render
 refresh()
-setInterval(refresh,60000)
+setInterval(()=>refresh(true),10000)
 </script></html>
