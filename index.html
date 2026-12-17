@@ -1,98 +1,182 @@
 <!doctype html>
 <html lang="ko"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Turtle Soup | 암호화폐 스캐너</title>
+<title>Turtle Soup · CHoCH Sweep</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:28px 4%;background:#090f17;color:#edf4ff;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{border-bottom:1px solid #263343;padding-bottom:20px;font-size:19px;letter-spacing:1px}
-small,p,footer,summary{color:#9cafc5;font-size:13px}h1{letter-spacing:-1.4px;margin:28px 0 4px}h2{margin:0;font-size:21px}
-a,strong,.long{color:#55e6bc}.short{color:#ff8597}
-button,select,article,details{background:#111c29;color:inherit;border:1px solid #283749;border-radius:14px;padding:18px}
-button,select{font:inherit;padding:8px 12px;border-radius:9px;cursor:pointer}
-button:hover,button[aria-pressed=true]{border-color:#55e6bc;background:#102c2d}
-#refresh{background:#55e6bc;color:#09201c;font-weight:bold}#cards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0}
-#cards button{text-align:left;padding:15px;min-width:0}#cards b{display:block;font-size:clamp(16px,2vw,23px);margin:10px 0}
-svg{width:100%;display:block;margin:14px 0}details,footer{margin-top:16px}summary{cursor:pointer}label{color:#acbdd1;font-size:14px}
-@media(max-width:760px){#cards{grid-template-columns:repeat(2,1fr)}#cards button:last-child{grid-column:span 2}article{padding:12px}h1{font-size:26px}header{font-size:16px}}
+*{box-sizing:border-box}body{margin:auto;max-width:1600px;background:#0c0e12;color:#eef1f6;font:14px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;color-scheme:dark}
+header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,nav,section,footer{padding:14px 2.5%;border-bottom:1px solid #262a32}
+header{background:#12151b}header b{letter-spacing:2px}strong,.up{color:#33cfb2}.down{color:#ff657b}small,footer,label,#ohlc,#status{color:#9ca6ba;font-size:12px}
+.right{margin-left:auto}button,select{font:inherit;color:#bcc5d6;cursor:pointer;background:none;border:1px solid transparent;padding:6px 11px;border-radius:6px}
+select,option,#reload{background:#191e26;border-color:#303742}button:hover,button[aria-pressed=true]{background:#25303a;color:white}#coins{display:flex;overflow:auto;border-bottom:1px solid #262a32}
+#coins button{flex:1;border-radius:0;white-space:nowrap;padding:12px;border-bottom:2px solid transparent}#coins button[aria-pressed=true]{border-bottom-color:#33cfb2;background:#112424}#coins span{margin-left:9px}
+h2,h3{margin:0}h2{font-size:19px}#price{font-size:22px}#chart{position:relative;cursor:crosshair}svg{display:block;width:100%}#cross{position:absolute;top:0;bottom:28px;border-left:1px dashed #8994aa;pointer-events:none}
+#ohlc{min-height:23px}#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}#metrics b{display:block;font-size:17px}
+.history{background:#11141a}table{width:100%;text-align:left;border-collapse:collapse;font-size:13px}td,th{padding:8px 0;border-top:1px solid #252932}th{color:#9ca6ba;font-weight:400}td:last-child,th:last-child{text-align:right}summary{cursor:pointer}
+@media(max-width:680px){#coins span{display:block;margin:0;font-size:11px}#coins button{padding:9px 3px}#frames{display:flex;width:100%;justify-content:space-between}button{padding:5px}#metrics{grid-template-columns:1fr 1fr}nav,header,.row{gap:7px}td,th{font-size:11px}#status{width:100%;order:3}#ohlc{font-size:11px}}
 </style>
-<header><b><strong>◈</strong> TURTLE SOUP</b><small>Binance 현물 · USDT</small></header>
-<h1>고점·저점 반전 스캐너</h1>
-<p>영상과 대조 전인 Turtle Soup 예시 전략입니다. 모든 가격은 마지막으로 마감한 봉 기준입니다.</p>
-<nav><div><label>시간봉 <select id="tf"><option value="5m">5분</option><option value="15m">15분</option><option value="30m">30분</option><option value="1h" selected>1시간</option><option value="4h">4시간</option><option value="1d">1일</option><option value="1w">1주</option></select></label>
-<label>기준 기간 <select id="period"><option value="10">10봉</option><option value="20" selected>20봉</option><option value="40">40봉</option></select></label></div>
-<div><small id="status"></small> <button id="refresh">↻ 새로고침</button></div></nav>
-<div id="cards"></div>
-<article id="panel" aria-live="polite"></article>
-<details open><summary>신호 판정 방법</summary>
-<p>마지막 마감봉을 제외한 직전 N개 봉의 최고가와 최저가를 기준으로 합니다. 마지막 봉이 최저가 아래로 내려갔다가 범위 안에서 마감하면 롱 후보, 최고가 위로 올라갔다가 범위 안에서 마감하면 숏 후보입니다. 경계에 마감하면 관망하며 양쪽 모두 돌파하면 별도로 표시합니다.</p>
-<p>점선은 현재 기준 범위입니다. 10초마다 다시 조회하며 시간은 한국 시간입니다. 숏은 하락 시나리오를 뜻합니다. <a href="https://youtu.be/7NM_fNVhla8">참고 영상 보기 ↗</a></p></details>
-<footer>분석 참고용입니다. 수익을 보장하지 않으며 주문을 실행하지 않습니다.</footer>
+<header><b><strong>◈</strong> TURTLE SOUP</b><small>Binance · 현물</small><span class="right" id="status"></span><button id="reload">↻ 새로고침</button></header>
+<div id="coins"></div>
+<nav><div id="frames"></div><label class="right">스윙 좌우 <select id="depth"><option value="2">2봉</option><option value="3" selected>3봉</option><option value="5">5봉</option></select></label><label>표시 <select id="range"><option>40</option><option selected>80</option><option>120</option></select>봉</label></nav>
+<section>
+<div class="row"><h2 id="symbol"></h2><b id="price"></b><small id="stamp"></small><b class="right" id="signal"></b></div>
+<div id="ohlc"></div>
+<div class="row"><b>CHoCH Sweep</b><small>━ 구조 전환 · BOS 추세 지속 · ┄ SWEEP 유동성 회수</small></div>
+<div id="chart"></div>
+</section>
+<section class="history"><div class="row"><h3>CHoCH + Liquidity Sweep</h3><small id="window"></small></div>
+<div id="metrics"></div>
+<table><thead><tr><th>마감 시각 (KST)</th><th>유형</th><th>방향</th><th>기준가 (USDT)</th></tr></thead><tbody id="log"></tbody></table>
+</section>
+<footer><details><summary>신호 판정 기준과 주의사항</summary>
+<p>좌우 설정 개수만큼 마감한 봉보다 높은 고점과 낮은 저점을 스윙으로 확정합니다. 최근 300개 이내 봉에서 첫 종가 돌파로 방향을 정하고 반대 방향 돌파를 CHoCH, 같은 방향 돌파를 BOS로 표시합니다.</p>
+<p>상승 전환 당시의 직전 스윙 저점을 이후 봉이 밑돌고 그 위에서 마감하면 롱 후보입니다. 하락 전환 후에는 직전 스윙 고점을 넘고 아래에서 마감하면 숏 후보입니다. 반대 전환 또는 기준선 이탈 마감 시 취소하며 전환당 한 번만 표시합니다. 화살표는 후보 발생 봉입니다.</p></details>
+10초마다 조회 · 마감봉 기준 · 분석 참고용이며 주문은 실행하지 않습니다.</footer>
 <script>
-function analyze(rows,n,now){
-  const bars=rows.filter(r=>+r[6]<now).map(r=>({
-    t:+r[6]+1,o:+r[1],h:+r[2],l:+r[3],c:+r[4]
-  }))
-  if(bars.length<=n || bars.some(b=>!(b.l>0 && b.l<=Math.min(b.o,b.c) && b.h>=Math.max(b.o,b.c)))) throw Error('봉 데이터 부족')
-  const last=bars.at(-1), prior=bars.slice(-n-1,-1)
-  const high=Math.max(...prior.map(b=>b.h)), low=Math.min(...prior.map(b=>b.l))
-  const inside=last.c>low && last.c<high
-  const up=last.h>high, down=last.l<low
-  const signal=up&&down?'양방향 이탈':inside&&down?'롱 후보':inside&&up?'숏 후보':'관망'
-  return {bars,last,high,low,signal}
-}
 const $=id=>document.getElementById(id)
 const coins=['BTC','ETH','SOL','ADA','NEAR']
-const fmt=x=>x.toLocaleString('en-US',{maximumFractionDigits:8})
-const time=t=>new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
-let data={}, selected='BTC', version=0
-function chart({bars,high,low}){
-  const w=Math.max(290,$('panel').clientWidth-36), h=260
-  const list=bars.slice(-Math.max(+$('period').value+1,Math.floor((w-84)/13)))
-  const max=Math.max(...list.map(b=>b.h)), min=Math.min(...list.map(b=>b.l))
-  const y=v=>14+(max-v)/(max-min||1)*225, step=(w-84)/list.length
-  let out='<svg role="img" aria-label="마감봉 차트와 기준 고저점" viewBox="0 0 '+w+' '+h+'">'
-  for(let i=0;i<5;i++)out+='<path stroke="#243243" d="M0 '+(14+i*56)+'h'+(w-84)+'"/>'
-  list.forEach((b,i)=>{
-    const x=(i+.5)*step,color=b.c>=b.o?'#55e6bc':'#ff8597'
-    out+=`<g stroke="${color}"><title>${time(b.t)} · 시 ${b.o} 고 ${b.h} 저 ${b.l} 종 ${b.c}</title><path d="M${x} ${y(b.h)}V${y(b.l)}"/><path stroke-width="${step*.62}" d="M${x} ${y(b.o)}V${b.o===b.c?y(b.c)+1:y(b.c)}"/></g>`
-  })
-  for(const [v,color] of [[high,'#ff8597'],[low,'#55e6bc']]){
-    const label=y(v)+(v===low?8:-5)
-    out+=`<path stroke="${color}" stroke-dasharray="4 4" d="M0 ${y(v)}H${w-82}"/><text x="${w-2}" y="${label}" fill="${color}" text-anchor="end" font-size="12">${fmt(v)}</text>`
+const frames={'5m':'5분','15m':'15분','30m':'30분','1h':'1시간','4h':'4시간','1d':'1일','1w':'1주'}
+const fmt=v=>v.toLocaleString('en-US',{maximumFractionDigits:8})
+const time=t=>new Date(t+32400000).toISOString().slice(5,16).replace('T',' ')
+const color=d=>d>0?'#33cfb2':'#ff657b'
+const side=d=>d>0?'롱':'숏'
+let coin='BTC',tf='1h',data={},version=0
+function analyze(bars,n){
+  let high,low,trend=0,watch=null
+  const events=[]
+  for(let i=2*n;i<bars.length;i++){
+    const b=bars[i],j=i-n,p=bars[j]
+    const others=bars.slice(j-n,j).concat(bars.slice(j+1,i+1))
+    if(others.every(x=>x.h<p.h)) high={j,v:p.h}
+    if(others.every(x=>x.l>p.l)) low={j,v:p.l}
+    const d=high&&b.c>high.v?1:low&&b.c<low.v?-1:0
+    if(d){
+      const level=d>0?high:low
+      if(trend){
+        const change=d!==trend
+        events.push({i,d,...level,type:change?'CHoCH':'BOS'})
+        if(change){
+          const target=d>0?low:high
+          watch=target?{...target,d}:null
+        }
+      }
+      trend=d
+      if(d>0)high=null
+      else low=null
+      if(events.at(-1)?.type==='CHoCH'&&events.at(-1).i===i)continue
+    }
+    if(watch){
+      const {v,d}=watch
+      if((b.c-v)*d<0)watch=null
+      else if((b.c-v)*d>0&&(d>0?b.l<v:b.h>v)){
+        events.push({...watch,i,type:'SWEEP'})
+        watch=null
+      }
+    }
   }
-  return out+'</svg>'
+  return {trend,watch,events}
+}
+function draw(bars,events,watch,start){
+  const el=$('chart'),w=el.clientWidth,h=Math.max(320,Math.min(580,innerHeight*.5))
+  const list=bars.slice(start),right=w-82,step=right/list.length
+  const levels=events.map(e=>e.v)
+  if(watch)levels.push(watch.v)
+  const hi=Math.max(...list.map(b=>b.h),...levels),lo=Math.min(...list.map(b=>b.l),...levels)
+  const x=i=>(i-start+.5)*step,y=v=>40+(hi-v)/(hi-lo||1)*(h-108)
+  let out='<svg height="'+h+'" role="img" aria-label="시장 구조와 스윕 캔들 차트">'
+  function line(a,b,c,d,col,dash=''){
+    out+='<path d="M'+a+' '+b+' L'+c+' '+d+'" stroke="'+col+'" stroke-dasharray="'+dash+'"/>'
+  }
+  function label(a,b,s,col,anchor='middle'){
+    out+='<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'" font-size="11" stroke="#0c0e12" stroke-width="3" paint-order="stroke" fill="'+col+'">'+s+'</text>'
+  }
+  const last=list.at(-1)
+  for(let k=0;k<=5;k++){
+    const v=lo+(hi-lo)*k/5
+    line(0,y(v),right,y(v),'#20242c')
+    if(Math.abs(y(v)-y(last.c))>16)label(w-2,y(v)+4,fmt(v),'#929caf','end')
+  }
+  for(let i=start+Math.ceil(34/step);i<bars.length-30/step;i+=Math.ceil(92/step)){
+    line(x(i),10,x(i),h-27,'#191d24')
+    label(x(i),h-6,time(bars[i].t).slice(['1d','1w','4h'].includes(tf)?0:6,['1d','1w','4h'].includes(tf)?5:11),'#929caf')
+  }
+  list.forEach((b,k)=>{
+    const a=x(k+start),c=color(b.c>=b.o?1:-1),width=Math.max(1,step*.64)
+    line(a,y(b.h),a,y(b.l),c)
+    out+='<rect x="'+(a-width/2)+'" y="'+y(Math.max(b.o,b.c))+'" width="'+width+'" height="'+Math.max(1,Math.abs(y(b.c)-y(b.o)))+'" fill="'+c+'"/>'
+  })
+  if(watch)line(Math.max(0,x(watch.j)),y(watch.v),right,y(watch.v),color(watch.d),'2 5')
+  const used=[]
+  for(const e of events.slice().reverse()){
+    const a=Math.max(0,x(e.j)),b=x(e.i),v=y(e.v),c=color(e.d),s=e.type==='SWEEP'
+    line(a,v,b,v,c,s?'4 3':'')
+    const mid=Math.max(22,Math.min(right-22,(a+b)/2)),top=v+(e.d*(s?-1:1)>0?-6:14)
+    if(!used.some(([u,t])=>Math.abs(mid-u)<48&&Math.abs(top-t)<15)){
+      label(mid,top,e.type,c)
+      used.push([mid,top])
+    }
+    if(s)label(Math.max(6,b),e.d>0?y(bars[e.i].l)+28:y(bars[e.i].h)-19,e.d>0?'▲':'▼',c)
+  }
+  const c=color(last.c>=last.o?1:-1)
+  line(0,y(last.c),right,y(last.c),c,'1 5')
+  label(w-2,y(last.c)+4,fmt(last.c),c,'end')
+  el.innerHTML=out+'</svg><div id="cross" hidden></div>'
+  function show(b){$('ohlc').textContent=time(b.t)+'  ·  시 '+fmt(b.o)+'   고 '+fmt(b.h)+'   저 '+fmt(b.l)+'   종 '+fmt(b.c)}
+  el.onpointermove=e=>{
+    const k=Math.max(0,Math.min(list.length-1,Math.floor((e.clientX-el.getBoundingClientRect().left)/step)))
+    $('cross').hidden=false
+    $('cross').style.left=x(start+k)+'px'
+    show(list[k])
+  }
+  el.onpointerleave=()=>{$('cross').hidden=true;show(last)}
+  show(last)
 }
 function render(){
-  $('cards').innerHTML=coins.map(s=>{
-    const d=data[s]
-    return `<button aria-pressed="${selected===s}" data-coin="${s}">${s} <small>/ USDT</small><b>${d?fmt(d.last.c):'—'}</b><span class="${d?.signal==='롱 후보'?'long':d?.signal==='숏 후보'?'short':''}">${d?.signal??(d===null?'조회 실패':'조회 중')}</span></button>`
-  }).join('')
-  const d=data[selected]
-  $('panel').innerHTML=d?`<div class="row"><h2>${selected} · ${d.signal}</h2><small>${time(d.last.t)} 마감 KST</small></div>
-  ${chart(d)}<div class="row"><small>${time(d.bars.slice(-Math.max(+$('period').value+1,Math.floor((Math.max(290,$('panel').clientWidth-36)-84)/13)))[0].t)}</small><small>최근 마감 →</small></div>
-  <div class="row"><span class="short">기준 고점 ${fmt(d.high)}</span><span class="long">기준 저점 ${fmt(d.low)}</span></div>
-  <p>마지막 봉 고가 ${fmt(d.last.h)} · 저가 ${fmt(d.last.l)} · 종가 ${fmt(d.last.c)}</p>`:d===null?'시세를 가져올 수 없습니다. 네트워크와 Binance API 접근 가능 여부를 확인하고 새로고침하세요.':'시세를 불러오는 중입니다.'
+  $('coins').innerHTML=coins.map(s=>'<button data-key="'+s+'" aria-pressed="'+(coin===s)+'">'+s+'<span>'+ (data[s]?fmt(data[s].at(-1).c):data[s]===null?'오류':'…')+'</span></button>').join('')
+  $('frames').innerHTML=Object.entries(frames).map(([k,v])=>'<button data-key="'+k+'" aria-pressed="'+(tf===k)+'">'+v+'</button>').join('')
+  $('symbol').textContent=coin+'/USDT · '+frames[tf]
+  const bars=data[coin]
+  if(!bars){
+    for(const id of ['price','stamp','signal','metrics','log','window','ohlc'])$(id).textContent=''
+    $('chart').onpointermove=$('chart').onpointerleave=null
+    $('chart').innerHTML='<p style="text-align:center;padding:15vh 0">'+(bars===null?'Binance 시세 조회 실패 · 10초 후 다시 시도합니다':'마감봉 조회 중…')+'</p>'
+    return
+  }
+  const last=bars.at(-1),start=Math.max(0,bars.length-Number($('range').value))
+  const {trend,watch,events}=analyze(bars,Number($('depth').value))
+  const visible=events.filter(e=>e.i>=start),sweeps=visible.filter(e=>e.type==='SWEEP')
+  const hit=sweeps.at(-1)
+  $('price').textContent=fmt(last.c)
+  $('stamp').textContent=time(last.t)+' 마감 KST'
+  $('signal').textContent=hit?.i===bars.length-1?side(hit.d)+' 후보':watch?side(watch.d)+' 스윕 대기':'관망'
+  $('signal').style.color=trend?color(trend):''
+  draw(bars,visible,watch,start)
+  $('window').textContent='최근 '+(bars.length-start)+'봉 · 최신 이벤트 8건까지 표시'
+  $('metrics').innerHTML=[['현재 구조',trend?trend>0?'상승':'하락':'미확정'],['스윕 대기 가격',watch?fmt(watch.v):'—'],['구조 전환 / 지속',visible.filter(e=>e.type==='CHoCH').length+' / '+visible.filter(e=>e.type==='BOS').length],['롱 / 숏 후보',sweeps.filter(e=>e.d>0).length+' / '+sweeps.filter(e=>e.d<0).length]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
+  $('log').innerHTML=visible.slice(-8).reverse().map(e=>'<tr><td>'+time(bars[e.i].t)+'</td><td>'+e.type+'</td><td style="color:'+color(e.d)+'">'+(e.type==='SWEEP'?side(e.d)+' 후보':e.d>0?'상승':'하락')+'</td><td>'+fmt(e.v)+'</td></tr>').join('')||'<tr><td colspan="4">표시 구간에 신호가 없습니다.</td></tr>'
 }
-async function refresh(background=false){
-  const id=++version, tf=$('tf').value,n=+$('period').value
-  if(background!==true) data={}
-  $('status').textContent='조회 중'
-  render()
+async function refresh(){
+  const id=++version,next={}
+  $('status').textContent='조회 중…'
   await Promise.all(coins.map(async s=>{
-    let result=null
     try{
-      const r=await fetch('https://data-api.binance.vision/api/v3/klines?symbol='+s+'USDT&interval='+tf+'&limit=100',{cache:'no-store',signal:AbortSignal.timeout(9000)})
+      const r=await fetch('https://data-api.binance.vision/api/v3/klines?symbol='+s+'USDT&interval='+tf+'&limit=300',{signal:AbortSignal.timeout(9000),cache:'no-store'})
       if(!r.ok)throw Error()
-      result=analyze(await r.json(),n,Date.now())
-    }catch(e){console.warn(s,e)}
-    if(id===version){data[s]=result;render()}
+      const rows=(await r.json()).filter(r=>+r[6]<Date.now()).map(r=>({o:+r[1],h:+r[2],l:+r[3],c:+r[4],t:+r[6]+1}))
+      if(!rows.length||rows.some(b=>!(b.l>0&&b.l<=Math.min(b.o,b.c)&&b.h>=Math.max(b.o,b.c))))throw Error()
+      next[s]=rows
+    }catch{next[s]=null}
   }))
-  if(id===version)$('status').textContent=Object.values(data).filter(Boolean).length+'/5 조회 · '+time(Date.now())+' KST'
+  if(id!==version)return
+  const changed=coins.some(s=>data[s]?.at(-1).t!==next[s]?.at(-1).t||!!data[s]!==!!next[s]||data[s]===undefined)
+  data=next
+  $('status').textContent=coins.filter(s=>data[s]).length+'/5 · '+new Date().toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour12:false})+' KST · 10초 갱신'
+  if(changed)render()
 }
-$('cards').onclick=e=>{const s=e.target.closest('button')?.dataset.coin;if(s){selected=s;render()}}
-$('tf').onchange=$('period').onchange=$('refresh').onclick=refresh
-window.onresize=render
+$('coins').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key){coin=key;render()}}
+$('frames').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key&&key!==tf){tf=key;data={};render();refresh()}}
+$('depth').onchange=$('range').onchange=window.onresize=render
+$('reload').onclick=refresh
+render()
 refresh()
-setInterval(()=>refresh(true),10000)
+setInterval(refresh,10000)
 </script></html>
