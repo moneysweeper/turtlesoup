@@ -13,13 +13,13 @@ h2,h3{margin:0}h2{font-size:19px}#price{font-size:22px}#chart{position:relative;
 #ohlc{min-height:23px}#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}#metrics b{display:block;font-size:17px}
 .history{background:#11141a}table{width:100%;text-align:left;border-collapse:collapse;font-size:13px}td,th{padding:8px 0;border-top:1px solid #252932}th{color:#9ca6ba;font-weight:400}td:last-child,th:last-child{text-align:right}summary{cursor:pointer}
 @media(max-width:680px){#coins span{display:block;margin:0;font-size:11px}#coins button{padding:9px 3px}#frames{display:flex;width:100%;justify-content:space-between}button{padding:5px}#metrics{grid-template-columns:1fr 1fr}nav,header,.row{gap:7px}td,th{font-size:11px}#status{width:100%;order:3}#ohlc{font-size:11px}}
-#tabs{display:flex;gap:6px;padding:10px 2.5%;border-bottom:1px solid #262a32}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 2.5%;border-bottom:1px solid #262a32}
 #tabs button{font-weight:650}#tabs button[aria-pressed=true]{color:#54e4c7;background:#153531}
 .history{overflow:auto}td,th{white-space:nowrap;padding-right:8px}
 </style>
 <header><b><strong>◈</strong> CHOCH SWEEP</b><small>Binance · 현물</small><span class="right" id="status"></span><button id="reload">↻ 새로고침</button></header>
-<div id="tabs"><button aria-pressed="true">CHOCH SWEEP</button><button aria-pressed="false">VWAP + POC</button></div><div id="coins"></div>
-<nav><div id="frames"></div><label class="right">스윙 좌우 <select id="depth"><option value="2">2봉</option><option value="3" selected>3봉</option><option value="5">5봉</option></select></label><label>표시 <select id="range"><option>40</option><option selected>80</option><option>120</option></select>봉</label></nav>
+<div id="tabs"><button aria-pressed="true">CHOCH SWEEP</button><button aria-pressed="false">VWAP + POC</button><button aria-pressed="false">FVG</button></div><div id="coins"></div>
+<nav><div id="frames"></div><select id="bias" aria-label="FVG 방향" hidden><option value="1">롱 · 영상</option><option value="-1">숏 · 반대 조건</option></select><label class="right">스윙 좌우 <select id="depth"><option value="2">2봉</option><option value="3" selected>3봉</option><option value="5">5봉</option></select></label><label>표시 <select id="range"><option>40</option><option selected>80</option><option>120</option></select>봉</label></nav>
 <section>
 <div class="row"><h2 id="symbol"></h2><b id="price"></b><small id="stamp"></small><b class="right" id="signal"></b></div>
 <div id="ohlc"></div>
@@ -33,7 +33,7 @@ h2,h3{margin:0}h2{font-size:19px}#price{font-size:22px}#chart{position:relative;
 <footer><div id="rules"><details><summary>신호 판정 기준과 주의사항</summary>
 <p>좌우 설정 개수만큼 마감한 봉보다 높은 고점과 낮은 저점을 스윙으로 확정합니다. 최근 300개 이내 봉에서 첫 종가 돌파로 방향을 정하고 반대 방향 돌파를 CHoCH, 같은 방향 돌파를 BOS로 표시합니다.</p>
 <p>상승 전환 당시의 직전 스윙 저점을 이후 봉이 밑돌고 그 위에서 마감하면 롱 후보입니다. 하락 전환 후에는 직전 스윙 고점을 넘고 아래에서 마감하면 숏 후보입니다. 반대 전환 또는 기준선 이탈 마감 시 취소하며 전환당 한 번만 표시합니다. 화살표는 후보 발생 봉입니다.</p></details></div>
-10초마다 조회 · 마감봉 기준 · 분석 참고용이며 주문은 실행하지 않습니다.</footer>
+10초마다 조회 · FVG 첫 접촉은 진행봉에서도 잠정 표시 · 분석 참고용이며 주문은 실행하지 않습니다.</footer>
 <script>
 const $=id=>document.getElementById(id)
 const coins=['BTC','ETH','SOL','ADA','NEAR']
@@ -43,11 +43,13 @@ const time=t=>new Date(t+32400000).toISOString().slice(5,16).replace('T',' ')
 const color=d=>d>0?'#33cfb2':'#ff657b'
 const side=d=>d>0?'롱':'숏'
 let coin='BTC',tf='1h',data={},version=0
-let volumeMode=false
+let volumeMode=false,fvgMode=false
 const original=[$('legend').innerHTML,$('rules').innerHTML,document.querySelector('thead').innerHTML]
 $('tabs').onclick=e=>{
   if(e.target.tagName!=='BUTTON')return
-  volumeMode=e.target===$('tabs').lastElementChild
+  volumeMode=e.target===$('tabs').children[1]
+  fvgMode=e.target===$('tabs').lastElementChild
+  $('bias').hidden=!fvgMode
   for(const btn of $('tabs').children)btn.setAttribute('aria-pressed',btn===e.target)
   document.querySelector('header b').innerHTML='<strong>◈</strong> '+e.target.textContent
   document.title=e.target.textContent
@@ -55,8 +57,80 @@ $('tabs').onclick=e=>{
   $('legend').innerHTML=volumeMode?'<div class="row"><b style="color:#67b5ff">━ VWAP</b><b class="down">━ POC</b><small>거래량 분포 · ▲ 롱 / ▼ 숏 · 손익비 1:3</small></div>':original[0]
   $('rules').innerHTML=volumeMode?'<details><summary>VWAP + POC 계산과 신호 기준</summary><p>최근 20봉 거래대금 합계를 거래량 합계로 나눕니다. VWAP 위에서는 롱, 아래에서는 숏 방향만 봅니다. 좌우 설정 봉 수로 확정된 저점→고점 또는 고점→저점 중 폭이 최근 20봉 평균 고저폭의 2배 이상인 구간을 사용합니다.</p><p>구간을 32개 가격대로 나누고 각 봉의 거래량을 고저 범위에 균등 배분합니다. 가장 많은 구간의 중심이 추정 POC입니다. 체결별 분포와 다를 수 있습니다.</p><p>두 선이 한 가격대 폭 이내로 가까워지고 봉이 VWAP과 POC 가격대를 모두 건드린 뒤 두 선 위에서 양봉 마감하면 상승 구간의 롱 후보입니다. 하락 구간은 반대로 판정합니다. 구간당 첫 신호만 표시합니다. 진입 예시는 종가, 손절은 반응봉 저점 또는 고점, 목표는 위험폭의 3배입니다. 이력은 과거 신호이며 수수료와 체결 오차를 포함하지 않습니다.</p></details>':original[1]
   document.querySelector('thead').innerHTML=volumeMode?'<tr><th>마감 (KST)</th><th>방향</th><th>진입</th><th>손절</th><th>목표</th></tr>':original[2]
+  if(fvgMode){
+    document.querySelector('h3').textContent='FVG · 첫 되돌림 이력 (KST)'
+    $('legend').innerHTML='<small>① SWEEP 유동성 회수　② MSS 구조 전환　③ FVG 첫 접촉 ▲ 롱 / ▼ 숏 · 차트는 마감봉 기준</small>'
+    document.querySelector('thead').innerHTML='<tr><th>형성 마감</th><th>FVG 범위</th><th>접촉 기준가</th><th>첫 접촉 봉 마감 / 상태</th></tr>'
+    $('rules').innerHTML='<details open><summary>언제 진입 후보가 되나요?</summary><p>영상의 롱 예시는 전저점을 밑돌고 회복한 뒤 강한 양봉이 직전 스윙 고점 위에서 마감하는 순서입니다. 돌파봉 전 봉의 고가보다 다음 봉 저가가 높으면 그 사이가 FVG입니다. 세 번째 봉 마감 이후 처음 상단까지 되돌아올 때를 후보로 봅니다. 숏은 방향을 뒤집은 응용입니다.</p><p>구현 기준은 스윕봉 종가 회복, 돌파봉 몸통이 직전 최대 20봉 평균 초과입니다. 같은 방향의 새 구간이 기존 대기 구간을 대체합니다. 첫 접촉 봉이 반대쪽 경계 너머에서 마감하면 무효입니다. 진행봉은 고저 범위로 잠정 감지하며 이력은 접촉 봉의 마감 시각입니다. 기준가는 체결을 보장하지 않습니다.</p></details>'
+  }
   render()
 }
+function findGaps(bars,n,d){
+  // Mirror prices for shorts. A confirmed gap cannot trigger on its own third bar.
+  const series=bars.map(b=>({h:d>0?b.h:-b.l,l:d>0?b.l:-b.h,c:d*b.c,o:d*b.o}))
+  let low,high,setup,zone
+  const zones=[]
+  for(let i=2*n;i<series.length;i++){
+    const j=i-n,p=series[j],b=series[i],window=series.slice(j-n,i+1)
+    if(window.every(r=>r===p||r.l>p.l))low={v:p.l,j}
+    if(window.every(r=>r===p||r.h<p.h))high={v:p.h,j}
+    if(zone&&b.l<=zone.top){
+      zone.end=i
+      zone.invalid=b.c<zone.base||b.h<zone.base
+      zone.hit=!zone.invalid
+      zone=null
+    }
+    if(setup?.breakIndex===i-1){
+      const base=series[i-2].h,top=b.l
+      if(top>base){
+        if(zone)zone.end=i
+        zone={...setup,d,base,top,i,entry:top*d,lo:Math.min(base*d,top*d),hi:Math.max(base*d,top*d)}
+        zones.push(zone)
+      }
+      setup=null
+    }
+    if(low&&b.l<low.v&&b.c>=low.v&&high&&b.c<high.v){
+      setup={sweep:i,low,high,floor:b.l}
+      low=null
+    }
+    if(setup&&!setup.breakIndex){
+      if(b.c<setup.floor){setup=null;continue}
+      if(high&&high.j>setup.sweep&&high.j>setup.high.j)setup.high=high
+      if(b.c>setup.high.v){
+        const prior=series.slice(Math.max(0,i-20),i)
+        const mean=prior.reduce((s,r)=>s+Math.abs(r.c-r.o),0)/prior.length
+        if(b.c-b.o>mean&&series[i-1].c<=setup.high.v)setup.breakIndex=i
+        else setup=null
+      }
+    }
+    if(high&&b.c>high.v)high=null
+    if(low&&b.c<low.v)low=null
+  }
+  return {zones,zone,setup}
+}
+function fvgScreen(bars,start){
+  const d=+$('bias').value,n=+$('depth').value
+  const {zones,zone,setup}=findGaps(bars,n,d)
+  const last=bars.at(-1),recent=zones.at(-1),live=bars.live
+  const touched=zone&&live&&(d>0?live.l<=zone.hi:live.h>=zone.lo)
+  const through=touched&&(d>0?live.c<zone.lo:live.c>zone.hi)
+  const just=recent?.end===bars.length-1
+  const active=zone||(just?recent:null)
+  const state=zone?(through?'경계 이탈 중 · 마감 대기':touched?'첫 터치 · 잠정 진입 후보':'첫 되돌림 대기'):
+    just?(recent.hit?'첫 터치 봉 마감 · 진입 후보':'FVG 무효'):
+    setup?.breakIndex?'MSS 확인 · 3번째 봉 대기':setup?'스윕 확인 · MSS 대기':'스윕 대기'
+  $('price').textContent=fmt(last.c)
+  $('stamp').textContent=time(last.t)+' 마감 KST'
+  $('signal').textContent=side(d)+' · '+state
+  $('signal').style.color=color(d)
+  $('window').textContent=live?'진행봉 현재가 '+fmt(live.c)+' USDT · 10초 조회':'마감봉 기준'
+  const range=z=>fmt(z.lo)+' – '+fmt(z.hi)
+  $('metrics').innerHTML=[['① 스윕 시각 (KST)',active||setup?time(bars[(active||setup).sweep].t):'—'],['② MSS 돌파가',(active||setup)?fmt((active||setup).high.v*d):'—'],['③ FVG 구간',active?range(active):'—'],['첫 접촉 기준가',active&&!active.invalid?fmt(active.entry):'—']].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
+  const shown=zones.filter(z=>(z.end??bars.length)>=start)
+  $('log').innerHTML=shown.slice(-8).reverse().map(z=>'<tr><td>'+time(bars[z.i].t)+'</td><td>'+range(z)+'</td><td>'+fmt(z.entry)+'</td><td>'+(z.hit?time(bars[z.end].t):z.invalid?'무효':z.end?'교체':state)+'</td></tr>').join('')||'<tr><td colspan="4">표시 구간에 조건을 충족한 FVG가 없습니다.</td></tr>'
+  draw(bars,[],null,start,null,{shown,active,setup,d})
+}
+
 function volumeSetup(bars,n){
   // Confirm pivots only once n candles have closed to their right.
   const vw=[],signals=[]
@@ -160,7 +234,7 @@ function analyze(bars,n){
   }
   return {trend,watch,events}
 }
-function draw(bars,events,watch,start,model){
+function draw(bars,events,watch,start,model,gap){
   const el=$('chart'),w=el.clientWidth,h=Math.max(320,Math.min(580,innerHeight*.5))
   const list=bars.slice(start),right=w-82,step=right/list.length
   const levels=events.map(e=>e.v)
@@ -169,6 +243,7 @@ function draw(bars,events,watch,start,model){
     levels.push(...model.vw.slice(start).filter(Number.isFinite))
     if(model.leg)levels.push(model.leg.min,model.leg.max)
   }
+  if(gap)for(const z of gap.shown)levels.push(z.lo,z.hi)
   const hi=Math.max(...list.map(b=>b.h),...levels),lo=Math.min(...list.map(b=>b.l),...levels)
   const x=i=>(i-start+.5)*step,y=v=>40+(hi-v)/(hi-lo||1)*(h-108)
   let out='<svg height="'+h+'" role="img" aria-label="가격 및 전략 신호 차트">'
@@ -201,6 +276,25 @@ function draw(bars,events,watch,start,model){
     }
     for(let i=start+1;i<bars.length;i++)if(Number.isFinite(vw[i-1])&&Number.isFinite(vw[i]))line(x(i-1),y(vw[i-1]),x(i),y(vw[i]),'#67b5ff')
     for(const s of model.signals.filter(s=>s.i>=start))label(Math.max(6,x(s.i)),s.d>0?y(bars[s.i].l)+16:y(bars[s.i].h)-9,s.d>0?'▲':'▼',color(s.d))
+  }
+  if(gap){
+    const {shown,active,d,setup}=gap,c=color(d)
+    for(const z of shown){
+      const a=Math.max(0,x(z.i-2)),end=z.end==null?right:x(z.end)
+      out+='<rect x="'+a+'" y="'+y(z.hi)+'" width="'+(end-a)+'" height="'+Math.max(1,y(z.lo)-y(z.hi))+'" fill="'+c+'" opacity="'+(z===active ? .29 : .12)+'"/>'
+      line(a,y(z.entry),end,y(z.entry),z.invalid?'#848991':c,'4 3')
+      if(z.hit)label(Math.max(7,end),d>0?y(bars[z.end].l)+15:y(bars[z.end].h)-9,d>0?'▲':'▼',c)
+    }
+    const focus=active||setup||shown.at(-1)
+    if(focus){
+      for(const [level,i,name] of [[focus.low,focus.sweep,'SWEEP'],[focus.high,focus.breakIndex,'MSS']]){
+        if(i==null||i<start)continue
+        const a=Math.max(0,x(level.j)),v=y(level.v*d)
+        line(a,v,x(i),v,c)
+        label(Math.max(22,(a+x(i))/2),v+(name==='MSS'?-6:14),name,c)
+      }
+      if(focus.entry!=null)label(right-4,y(focus.entry)-6,'FVG',c,'end')
+    }
   }
   list.forEach((b,k)=>{
     const a=x(k+start),c=color(b.c>=b.o?1:-1),width=Math.max(1,step*.64)
@@ -245,6 +339,7 @@ function render(){
     return
   }
   const last=bars.at(-1),start=Math.max(0,bars.length-Number($('range').value))
+  if(fvgMode)return fvgScreen(bars,start)
   if(volumeMode)return volumeScreen(bars,start)
   const {trend,watch,events}=analyze(bars,Number($('depth').value))
   const visible=events.filter(e=>e.i>=start),sweeps=visible.filter(e=>e.type==='SWEEP')
@@ -265,8 +360,10 @@ async function refresh(){
     try{
       const r=await fetch('https://data-api.binance.vision/api/v3/klines?symbol='+s+'USDT&interval='+tf+'&limit=300',{signal:AbortSignal.timeout(9000),cache:'no-store'})
       if(!r.ok)throw Error()
-      const rows=(await r.json()).filter(r=>+r[6]<Date.now()).map(r=>({o:+r[1],h:+r[2],l:+r[3],c:+r[4],volume:+r[5],quote:+r[7],t:+r[6]+1}))
+      const raw=await r.json(),now=Date.now(),current=raw.at(-1)
+      const rows=raw.filter(r=>+r[6]<now).map(r=>({o:+r[1],h:+r[2],l:+r[3],c:+r[4],volume:+r[5],quote:+r[7],t:+r[6]+1}))
       if(!rows.length||rows.some(b=>!(b.l>0&&b.l<=Math.min(b.o,b.c)&&b.h>=Math.max(b.o,b.c))))throw Error()
+      if(+current[6]>=now)rows.live={h:+current[2],l:+current[3],c:+current[4]}
       next[s]=rows
     }catch{next[s]=null}
   }))
@@ -274,11 +371,11 @@ async function refresh(){
   const changed=coins.some(s=>data[s]?.at(-1).t!==next[s]?.at(-1).t||!!data[s]!==!!next[s]||data[s]===undefined)
   data=next
   $('status').textContent=coins.filter(s=>data[s]).length+'/5 · '+new Date().toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour12:false})+' KST · 10초 갱신'
-  if(changed)render()
+  if(changed||fvgMode)render()
 }
 $('coins').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key){coin=key;render()}}
 $('frames').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key&&key!==tf){tf=key;data={};render();refresh()}}
-$('depth').onchange=$('range').onchange=window.onresize=render
+$('bias').onchange=$('depth').onchange=$('range').onchange=window.onresize=render
 $('reload').onclick=refresh
 render()
 refresh()
