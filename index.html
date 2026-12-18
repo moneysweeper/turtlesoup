@@ -18,19 +18,22 @@ h2,h3{margin:0}h2{font-size:19px}#price{font-size:22px}#chart{position:relative;
 .history{overflow:auto}td,th{white-space:nowrap;padding-right:8px}
 #context{background:#141d28;border:1px solid #2b3848;padding:10px 14px;border-radius:8px;font-size:13px;line-height:1.9;margin:10px 0;color:#c4d2e4}
 #context b{font-size:14px}
+#summary{font-size:13px;line-height:2;color:#b5c3d5;padding:12px;background:#17202c;margin-bottom:12px;border-radius:8px}
+#summary b{color:#eaf0ff}#liqtools{margin:8px 0}
 </style>
 <header><b><strong>◈</strong> CHOCH SWEEP</b><small>Binance · 현물</small><span class="right" id="status"></span><button id="reload">↻ 새로고침</button></header>
-<div id="tabs"><button aria-pressed="true">CHOCH SWEEP</button><button aria-pressed="false">VWAP + POC</button><button aria-pressed="false">FVG</button></div><div id="coins"></div>
+<div id="tabs"><button aria-pressed="true">CHOCH SWEEP</button><button aria-pressed="false">VWAP + POC</button><button aria-pressed="false">FVG</button><button aria-pressed="false">Liquidity</button></div><div id="coins"></div>
 <nav><div id="frames"></div><select id="method" aria-label="FVG 전환 방식" hidden><option>CISD</option><option>MSS</option></select><select id="bias" aria-label="FVG 방향" hidden><option value="1">롱</option><option value="-1">숏</option></select><label class="right">스윙 좌우 <select id="depth"><option value="2">2봉</option><option value="3" selected>3봉</option><option value="5">5봉</option></select></label><label>표시 <select id="range"><option>40</option><option selected>80</option><option>120</option></select>봉</label></nav>
 <section>
 <div class="row"><h2 id="symbol"></h2><b id="price"></b><small id="stamp"></small><b class="right" id="signal"></b></div>
 <div id="ohlc"></div>
 <div id="legend"><div class="row"><b>CHoCH Sweep</b><small>━ 구조 전환 · BOS 추세 지속 · ┄ SWEEP 유동성 회수</small></div></div>
+<div id="liqtools" hidden><label>SMT 비교 <select id="peer"></select></label>　<label><input type="checkbox" id="minute"> 1분 진입 차트</label></div>
 <div id="chart"></div>
 </section>
 <section class="history"><div class="row"><h3>CHoCH + Liquidity Sweep</h3><small id="window"></small></div>
 <div id="metrics"></div>
-<table><thead><tr><th>마감 시각 (KST)</th><th>유형</th><th>방향</th><th>기준가 (USDT)</th></tr></thead><tbody id="log"></tbody></table>
+<div id="summary" hidden></div><table><thead><tr><th>마감 시각 (KST)</th><th>유형</th><th>방향</th><th>기준가 (USDT)</th></tr></thead><tbody id="log"></tbody></table>
 <div id="context" hidden></div>
 </section>
 <footer><div id="rules"><details><summary>신호 판정 기준과 주의사항</summary>
@@ -46,12 +49,14 @@ const time=t=>new Date(t+32400000).toISOString().slice(5,16).replace('T',' ')
 const color=d=>d>0?'#33cfb2':'#ff657b'
 const side=d=>d>0?'롱':'숏'
 let coin='BTC',tf='1h',data={},version=0
-let volumeMode=false,fvgMode=false
+let liquidityMode=false,volumeMode=false,fvgMode=false
 const original=[$('legend').innerHTML,$('rules').innerHTML,document.querySelector('thead').innerHTML]
 $('tabs').onclick=e=>{
   if(e.target.tagName!=='BUTTON')return
   volumeMode=e.target===$('tabs').children[1]
-  fvgMode=e.target===$('tabs').lastElementChild
+  fvgMode=e.target===$('tabs').children[2]
+  liquidityMode=e.target===$('tabs').children[3]
+  $('liqtools').hidden=$('summary').hidden=!liquidityMode
   $('method').hidden=$('bias').hidden=!fvgMode
   for(const btn of $('tabs').children)btn.setAttribute('aria-pressed',btn===e.target)
   document.querySelector('header b').innerHTML='<strong>◈</strong> '+e.target.textContent
@@ -60,6 +65,12 @@ $('tabs').onclick=e=>{
   $('legend').innerHTML=volumeMode?'<div class="row"><b style="color:#67b5ff">━ VWAP</b><b class="down">━ POC</b><small>거래량 분포 · ▲ 롱 / ▼ 숏 · 손익비 1:3</small></div>':original[0]
   $('rules').innerHTML=volumeMode?'<details><summary>VWAP + POC 계산과 신호 기준</summary><p>최근 20봉 거래대금 합계를 거래량 합계로 나눕니다. VWAP 위에서는 롱, 아래에서는 숏 방향만 봅니다. 좌우 설정 봉 수로 확정된 저점→고점 또는 고점→저점 중 폭이 최근 20봉 평균 고저폭의 2배 이상인 구간을 사용합니다.</p><p>구간을 32개 가격대로 나누고 각 봉의 거래량을 고저 범위에 균등 배분합니다. 가장 많은 구간의 중심이 추정 POC입니다. 체결별 분포와 다를 수 있습니다.</p><p>두 선이 한 가격대 폭 이내로 가까워지고 봉이 VWAP과 POC 가격대를 모두 건드린 뒤 두 선 위에서 양봉 마감하면 상승 구간의 롱 후보입니다. 하락 구간은 반대로 판정합니다. 구간당 첫 신호만 표시합니다. 진입 예시는 종가, 손절은 반응봉 저점 또는 고점, 목표는 위험폭의 3배입니다. 이력은 과거 신호이며 수수료와 체결 오차를 포함하지 않습니다.</p></details>':original[1]
   document.querySelector('thead').innerHTML=volumeMode?'<tr><th>마감 (KST)</th><th>방향</th><th>진입</th><th>손절</th><th>목표</th></tr>':original[2]
+  if(liquidityMode){
+    document.querySelector('h3').textContent='Liquidity · IFVG 전환 이력 (KST)'
+    $('legend').innerHTML='<small>상단 BSL · 하단 SSL　<span class="up">■ 상승 IFVG</span>　<span class="down">■ 하락 IFVG</span>　보라색 CISD</small>'
+    document.querySelector('thead').innerHTML='<tr><th>전환 마감</th><th>방향</th><th>갭 범위</th><th>전환 종가</th></tr>'
+    $('rules').innerHTML='<details><summary>Liquidity 판정 기준과 영상 적용 범위</summary><p>고점 위와 저점 아래의 유동성은 미돌파 스윙으로 추정합니다. 3봉 FVG의 반대 경계를 종가가 처음 넘으면 IFVG가 됩니다. 차트는 최근 전환 5개와 스윕 후 연속 음봉·양봉의 첫 시가를 종가로 돌파한 CISD 최대 4개를 표시합니다.</p><p>동일 시각 두 종목 중 한쪽만 직전 10봉 고점 또는 저점을 넘는 경우를 SMT로 봅니다. 최근 12봉에서 같은 방향 괴리가 한 봉 이상 간격을 두고 두 번 발생하면 2단계입니다. 저점 괴리는 롱, 고점 괴리는 숏입니다. 4시간 몸통이 전체 폭의 50% 이상이고 방향이 일치하며 4시간 → 15분 SMT 확인 뒤 최신 1분봉에서 같은 방향 CISD가 나와야 후보입니다.</p><p>세션은 UTC 기준 아시아 00~08시, 런던 08~13시, 뉴욕 13~21시로 고정합니다. 런던이 아시아 범위 한쪽을 넘으면 뉴욕 반대 방향을 가설로 표시합니다. 시간과 수치 기준은 암호화폐용 구현 가정입니다. 세션·IFVG·4시간 목표는 참고용입니다. 1분 차트를 해제하면 선택 시간봉 차트로 돌아갑니다.</p></details>'
+  }
   if(fvgMode){
     document.querySelector('h3').textContent='FVG · 첫 되돌림 이력 (KST)'
     $('legend').innerHTML='<small><span class="up">■ 상승 FVG</span>　<span class="down">■ 하락 FVG</span>　점선 50% · 흐린 영역은 전부 채워짐 · ▲▼ 선택한 전환 확인 후 첫 접촉</small>'
@@ -365,7 +376,154 @@ function analyze(bars,n){
   }
   return {trend,watch,events}
 }
-function draw(bars,events,watch,start,model,gap){
+// Liquidity uses closed, time-aligned candles across instruments.
+const liquidityCache=new Map()
+function liquidityBars(s,interval){
+  const key=s+interval,old=liquidityCache.get(key)
+  const step={'4h':14400000,'15m':900000,'1m':60000}[interval]
+  if(old&&Date.now()<old.until)return old
+  const item={until:Infinity}
+  liquidityCache.set(key,item)
+  fetch('https://data-api.binance.vision/api/v3/klines?symbol='+s+'USDT&interval='+interval+'&limit=300',{signal:AbortSignal.timeout(9000),cache:'no-store'})
+  .then(r=>{if(!r.ok)throw Error();return r.json()})
+  .then(raw=>{
+    const rows=raw.filter(r=>+r[6]<Date.now()).map(r=>({t:+r[6]+1,o:+r[1],h:+r[2],l:+r[3],c:+r[4]}))
+    if(rows.length<30||rows.some(b=>!(b.l>0&&b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c))))throw Error()
+    item.rows=rows
+    item.until=Math.max(Date.now()+9000,rows.at(-1).t+step)
+  }).catch(()=>{item.error=true;item.until=Date.now()+10000})
+  .finally(()=>{if(liquidityMode)render()})
+  return item
+}
+function extreme(rows,d){return d>0?Math.min(...rows.map(b=>b.l)):Math.max(...rows.map(b=>b.h))}
+function divergence(a,b){
+  const ref=new Map(b.map(r=>[r.t,r]))
+  const matches=a.filter(r=>ref.has(r.t)),other=matches.map(r=>ref.get(r.t))
+  if(matches.length<24||matches.at(-1)!==a.at(-1)||other.at(-1)!==b.at(-1))return null
+  let result={d:0,count:0},prev=0
+  for(let i=matches.length-12;i<matches.length;i++){
+    const diffs=[1,-1].filter(d=>{
+      const swept=rows=>d*(extreme(rows.slice(i-10,i),d)-extreme([rows[i]],d))>0
+      return swept(matches)!==swept(other)
+    })
+    const dir=diffs.length===1?diffs[0]:0
+    if(dir&&dir!==prev)result={d:dir,count:result.d===dir?2:1,t:matches[i].t}
+    prev=dir
+  }
+  return result
+}
+function inversions(rows){
+  const flips=[]
+  for(const z of priceGaps(rows)){
+    if(z.fill==null)continue
+    for(let i=z.fill;i<rows.length;i++){
+      if(z.d>0?rows[i].c<z.lo:rows[i].c>z.hi){
+        flips.push({...z,flip:i,d:-z.d})
+        break
+      }
+    }
+  }
+  return flips.sort((a,b)=>a.flip-b.flip)
+}
+function minuteShift(rows,n){
+  const signals=[]
+  for(const d of [1,-1]){
+    let level,watch
+    for(let i=2*n;i<rows.length;i++){
+      const j=i-n,b=rows[i],p=extreme([rows[j]],d)
+      if(rows.slice(j-n,i+1).every((r,k)=>k===n||d*(extreme([r],d)-p)>0))level=p
+      const edge=extreme([b],d)
+      if((level!=null&&d*(edge-level)<0)||(watch&&d*(edge-watch.edge)<0)){
+        let k=d*(b.c-b.o)<0?i:i-1
+        watch=null
+        if(d*(rows[k].c-rows[k].o)<0){
+          while(k>0&&d*(rows[k-1].c-rows[k-1].o)<0)k--
+          watch={v:rows[k].o,edge,d,k}
+        }
+        level=null
+      }
+      if(watch&&d*(b.c-watch.v)>0){
+        signals.push({...watch,i,t:b.t})
+        watch=null
+      }
+    }
+  }
+  return signals.sort((a,b)=>a.i-b.i)
+}
+function previousDaySMT(a,b){
+  const day=86400000,start=Math.floor((a.at(-1).t-1)/day)*day
+  function taken(rows,d){
+    const prior=rows.filter(r=>r.t>start-day&&r.t<=start)
+    const today=rows.filter(r=>r.t>start)
+    if(prior.length!==96||!today.length)return null
+    return d*(extreme(prior,d)-extreme(today,d))>0
+  }
+  if(a.at(-1).t!==b.at(-1).t)return '시각 불일치'
+  const result=[]
+  for(const d of [1,-1]){
+    const x=taken(a,d),y=taken(b,d)
+    if(x==null||y==null)return '데이터 부족'
+    if(x!==y)result.push((d===1?'전저점 ':'전고점 ')+(x?coin:$('peer').value)+'만 돌파')
+  }
+  return result.join(' · ')||'괴리 없음'
+}
+function sessions(rows){
+  const day=86400000,start=Math.floor((rows.at(-1).t-1)/day)*day
+  const part=(from,to)=>rows.filter(b=>b.t>start+from*3600000&&b.t<=start+to*3600000)
+  const asia=part(0,8),london=part(8,13),ny=part(13,21)
+  if(asia.length!==32)return {note:'아시아 범위 형성 중'}
+  const h=extreme(asia,-1),l=extreme(asia,1)
+  const up=london.some(b=>b.h>h),down=london.some(b=>b.l<l)
+  const d=up===down?0:up?-1:1
+  return {h,l,note:(up&&down?'양방향 이탈':d?'런던 '+(up?'상단':'하단')+' 이탈 · 뉴욕 '+side(d)+' 가설':'런던 이탈 없음')+(ny.length?' · 뉴욕 '+(ny.at(-1).c>ny[0].o?'상승':ny.at(-1).c<ny[0].o?'하락':'보합'):'')}
+}
+function liquidityScreen(main,start){
+  const peer=$('peer').value
+  const src=[liquidityBars(coin,'4h'),liquidityBars(peer,'4h'),liquidityBars(coin,'15m'),liquidityBars(peer,'15m'),liquidityBars(coin,'1m')]
+  const [h,h2,m,m2,one]=src.map(x=>x.rows)
+  const n=+$('depth').value
+  const bars=$('minute').checked?one:main
+  $('symbol').textContent=coin+'/USDT · '+($('minute').checked?'1분':frames[tf])
+  $('window').textContent='비교 '+peer+' · 마감봉 기준'
+  $('signal').style.color=''
+  $('signal').textContent=src.some(x=>x.error)?'일부 시세 오류 · 재조회 대기':'다중 시간봉 조회 중'
+  for(const id of ['metrics','log','chart','stamp','ohlc','price','summary'])$(id).textContent=''
+  $('chart').onpointermove=$('chart').onpointerleave=null
+  if(!bars)return
+  start=Math.max(0,bars.length-Number($('range').value))
+  const last=bars.at(-1),flips=inversions(bars),events=flips.filter(z=>z.flip>=start)
+  const shifts=minuteShift(bars,n)
+  const highs=[],lows=[]
+  for(let j=n;j<bars.length-n;j++){
+    const group=bars.slice(j-n)
+    if(group.every((r,k)=>k===n||r.h<bars[j].h))highs.push({j,v:bars[j].h})
+    if(group.every((r,k)=>k===n||r.l>bars[j].l))lows.push({j,v:bars[j].l})
+  }
+  $('price').textContent=fmt(last.c)
+  $('stamp').textContent=time(last.t)+' 마감 KST'
+  draw(bars,[],null,start,null,null,{events:events.slice(-5),shifts:shifts.filter(s=>s.i>=start).slice(-4),targets:[highs.at(-1),lows.at(-1)].filter(Boolean)})
+  $('log').innerHTML=events.slice(-8).reverse().map(z=>'<tr><td>'+time(bars[z.flip].t)+'</td><td style="color:'+color(z.d)+'">'+side(z.d)+' IFVG</td><td>'+fmt(z.lo)+' – '+fmt(z.hi)+'</td><td>'+fmt(bars[z.flip].c)+'</td></tr>').join('')||'<tr><td colspan="4">표시 구간에 종가로 전환된 FVG가 없습니다.</td></tr>'
+  if(!src.every(x=>x.rows))return
+  const a=divergence(h,h2),b=divergence(m,m2),s=minuteShift(one,n).at(-1),session=sessions(m)
+  const bar=h.at(-1),body=(bar.c-bar.o)/(bar.h-bar.l||1)
+  const d=a?.count===2&&b?.count===2&&a.d===b.d?a.d:0
+  const aligned=d&&body*d>=.5&&b.t>=a.t
+  const current=aligned&&s?.d===d&&s.t>b.t&&s.t===one.at(-1).t
+  const retest=s&&one.slice(s.i+1).find(r=>r.l<=s.v&&r.h>=s.v)
+  const status=current?side(d)+' 후보 · 1분 CISD 확정':!a||!b?'비교 시각 불일치':!d?'2단계 SMT 일치 대기':body*d<.5?'4시간 몸통 확인 대기':!aligned?'15분 재확인 대기':'새 1분 CISD 대기'
+  $('signal').textContent=status
+  if(current)$('signal').style.color=color(d)
+  const smt=t=>!t?'비교 불가':t.count?side(t.d)+' '+t.count+'단계':'미감지'
+  const textPrice=v=>v==null?'—':fmt(v)
+  const ctx=dailyContext(h)
+  $('metrics').innerHTML=[['4시간 SMT',smt(a)],['15분 SMT',smt(b)],['4시간 몸통',Math.round(Math.abs(body)*100)+'% · '+(body>0?'양봉':body<0?'음봉':'도지')],['최근 1분 CISD',s?side(s.d)+' '+fmt(s.v):'—']].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
+  $('summary').innerHTML='<b>4시간 유동성</b> · 내부 FVG → 외부 스윙<br>'+ctx.targets.map(t=>(t.d>0?'상단 ':'하단 ')+textPrice(t.inner)+' → '+textPrice(t.outer)).join('　')+
+    '<br><b>전일 SMT (UTC)</b> · '+previousDaySMT(m,m2)+'<br><b>세션</b> · '+(session.h?'아시아 '+fmt(session.l)+' – '+fmt(session.h)+' · ':'')+session.note+
+    '<br><b>최근 1분 CISD 재접촉</b> · '+(!s?'기준 없음':retest?time(retest.t)+' KST':'대기')+
+    '<br><b>확인 시각 KST</b> · 4H SMT '+(a?.t?time(a.t):'—')+' / 15m SMT '+(b?.t?time(b.t):'—')+' / 1m CISD '+(s?time(s.t):'—')
+}
+
+function draw(bars,events,watch,start,model,gap,liq){
   const el=$('chart'),w=el.clientWidth,h=Math.max(320,Math.min(580,innerHeight*.5))
   const list=bars.slice(start),right=w-82,step=right/list.length
   const levels=events.map(e=>e.v)
@@ -376,6 +534,7 @@ function draw(bars,events,watch,start,model,gap){
   }
   if(gap)for(const z of gap.shown)levels.push(z.lo,z.hi)
   if(gap?.active?.cisd||gap?.setup?.cisd)levels.push((gap.active||gap.setup).high.v*gap.d)
+  if(liq)levels.push(...liq.targets.map(t=>t.v),...liq.events.flatMap(z=>[z.lo,z.hi]))
   const hi=Math.max(...list.map(b=>b.h),...levels),lo=Math.min(...list.map(b=>b.l),...levels)
   const x=i=>(i-start+.5)*step,y=v=>40+(hi-v)/(hi-lo||1)*(h-108)
   let out='<svg height="'+h+'" role="img" aria-label="가격 및 전략 신호 차트">'
@@ -442,6 +601,22 @@ function draw(bars,events,watch,start,model,gap){
       if(focus.entry!=null)label(Math.max(54,(focus.end==null?right:x(focus.end))-48),y(focus.entry)-6,focus.cisd?'CISD FVG':'MSS FVG',c,'end')
     }
   }
+  if(liq){
+    for(const z of liq.events){
+      const a=Math.max(0,x(z.i-2)),end=x(z.flip),c=color(z.d)
+      out+='<rect x="'+a+'" y="'+y(z.hi)+'" width="'+(end-a)+'" height="'+Math.max(2,y(z.lo)-y(z.hi))+'" fill="'+c+'" opacity=".18"/>'
+      line(a,y(z.d>0?z.hi:z.lo),end,y(z.d>0?z.hi:z.lo),c,'4 3')
+    }
+    for(const t of liq.targets){
+      const c=t.v>last.c?'#ffbf6e':'#66c9ff'
+      line(Math.max(0,x(t.j)),y(t.v),right,y(t.v),c,'6 3')
+      label(right-2,y(t.v)-5,(t.v>last.c?'BSL ':'SSL ')+fmt(t.v),c,'end')
+    }
+    for(const s of liq.shifts){
+      const a=Math.max(0,x(s.k))
+      line(a,y(s.v),x(s.i),y(s.v),'#bb98ff')
+    }
+  }
   list.forEach((b,k)=>{
     const a=x(k+start),c=color(b.c>=b.o?1:-1),width=Math.max(1,step*.64)
     line(a,y(b.h),a,y(b.l),c)
@@ -458,6 +633,15 @@ function draw(bars,events,watch,start,model,gap){
       used.push([mid,top])
     }
     if(s)label(Math.max(6,b),e.d>0?y(bars[e.i].l)+28:y(bars[e.i].h)-19,e.d>0?'▲':'▼',c)
+  }
+  if(liq){
+    const occupied=[]
+    for(const z of [...liq.events.map(e=>({i:e.flip,v:e.d>0?e.hi:e.lo,name:'IFVG',c:color(e.d)})),...liq.shifts.map(e=>({...e,name:'CISD',c:'#bb98ff'}))].sort((a,b)=>b.i-a.i)){
+      const u=Math.max(18,Math.min(right-18,x(z.i))),v=y(z.v)-6
+      if(v<10||v>h-28||occupied.some(([a,b])=>Math.abs(u-a)<42&&Math.abs(v-b)<16))continue
+      label(u,v,z.name,z.c)
+      occupied.push([u,v])
+    }
   }
   const c=color(last.c>=last.o?1:-1)
   line(0,y(last.c),right,y(last.c),c,'1 5')
@@ -479,6 +663,12 @@ function render(){
   $('symbol').textContent=coin+'/USDT · '+frames[tf]
   const bars=data[coin]
   $('context').hidden=!fvgMode||!bars
+  if(liquidityMode){
+    const peer=$('peer').value
+    $('peer').innerHTML=coins.filter(s=>s!==coin).map(s=>'<option>'+s+'</option>').join('')
+    if(peer&&peer!==coin)$('peer').value=peer
+    $('summary').textContent=''
+  }
   if(!bars){
     for(const id of ['price','stamp','signal','metrics','log','window','ohlc'])$(id).textContent=''
     $('chart').onpointermove=$('chart').onpointerleave=null
@@ -486,6 +676,7 @@ function render(){
     return
   }
   const last=bars.at(-1),start=Math.max(0,bars.length-Number($('range').value))
+  if(liquidityMode)return liquidityScreen(bars,start)
   if(fvgMode)return fvgScreen(bars,start)
   if(volumeMode)return volumeScreen(bars,start)
   const {trend,watch,events}=analyze(bars,Number($('depth').value))
@@ -518,11 +709,11 @@ async function refresh(){
   const changed=coins.some(s=>data[s]?.at(-1).t!==next[s]?.at(-1).t||!!data[s]!==!!next[s]||data[s]===undefined)
   data=next
   $('status').textContent=coins.filter(s=>data[s]).length+'/5 · '+new Date().toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour12:false})+' KST · 10초 갱신'
-  if(changed||fvgMode)render()
+  if(changed||fvgMode||liquidityMode)render()
 }
 $('coins').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key){coin=key;render()}}
-$('frames').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key&&key!==tf){tf=key;data={};render();refresh()}}
-$('method').onchange=$('bias').onchange=$('depth').onchange=$('range').onchange=window.onresize=render
+$('frames').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key&&key!==tf){tf=key;$('minute').checked=false;data={};render();refresh()}}
+$('minute').onchange=$('peer').onchange=$('method').onchange=$('bias').onchange=$('depth').onchange=$('range').onchange=window.onresize=render
 $('reload').onclick=refresh
 render()
 refresh()
