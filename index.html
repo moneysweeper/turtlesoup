@@ -22,7 +22,7 @@ h2,h3{margin:0}h2{font-size:19px}#price{font-size:22px}#chart{position:relative;
 #summary b{color:#eaf0ff}#liqtools{margin:8px 0}
 </style>
 <header><b><strong>◈</strong> CHOCH SWEEP</b><small>Binance · 현물</small><span class="right" id="status"></span><button id="reload">↻ 새로고침</button></header>
-<div id="tabs"><button aria-pressed="true">CHOCH SWEEP</button><button aria-pressed="false">VWAP + POC</button><button aria-pressed="false">FVG</button><button aria-pressed="false">Liquidity</button></div><div id="coins"></div>
+<div id="tabs"><button aria-pressed="true">CHOCH SWEEP</button><button aria-pressed="false">FVG</button><button aria-pressed="false">Liquidity</button></div><div id="coins"></div>
 <nav><div id="frames"></div><select id="method" aria-label="FVG 전환 방식" hidden><option>CISD</option><option>MSS</option></select><select id="bias" aria-label="FVG 방향" hidden><option value="1">롱</option><option value="-1">숏</option></select><label class="right">스윙 좌우 <select id="depth"><option value="2">2봉</option><option value="3" selected>3봉</option><option value="5">5봉</option></select></label><label>표시 <select id="range"><option>40</option><option selected>80</option><option>120</option></select>봉</label></nav>
 <section>
 <div class="row"><h2 id="symbol"></h2><b id="price"></b><small id="stamp"></small><b class="right" id="signal"></b></div>
@@ -49,22 +49,21 @@ const time=t=>new Date(t+32400000).toISOString().slice(5,16).replace('T',' ')
 const color=d=>d>0?'#33cfb2':'#ff657b'
 const side=d=>d>0?'롱':'숏'
 let coin='BTC',tf='1h',data={},version=0
-let liquidityMode=false,volumeMode=false,fvgMode=false
+let liquidityMode=false,fvgMode=false
 const original=[$('legend').innerHTML,$('rules').innerHTML,document.querySelector('thead').innerHTML]
 $('tabs').onclick=e=>{
   if(e.target.tagName!=='BUTTON')return
-  volumeMode=e.target===$('tabs').children[1]
-  fvgMode=e.target===$('tabs').children[2]
-  liquidityMode=e.target===$('tabs').children[3]
+  fvgMode=e.target===$('tabs').children[1]
+  liquidityMode=e.target===$('tabs').children[2]
   $('liqtools').hidden=$('summary').hidden=!liquidityMode
   $('method').hidden=$('bias').hidden=!fvgMode
   for(const btn of $('tabs').children)btn.setAttribute('aria-pressed',btn===e.target)
   document.querySelector('header b').innerHTML='<strong>◈</strong> '+e.target.textContent
   document.title=e.target.textContent
-  document.querySelector('h3').textContent=volumeMode?'VWAP + POC · 반응봉 이력':'CHoCH + Liquidity Sweep'
-  $('legend').innerHTML=volumeMode?'<div class="row"><b style="color:#67b5ff">━ VWAP</b><b class="down">━ POC</b><small>거래량 분포 · ▲ 롱 / ▼ 숏 · 손익비 1:3</small></div>':original[0]
-  $('rules').innerHTML=volumeMode?'<details><summary>VWAP + POC 계산과 신호 기준</summary><p>최근 20봉 거래대금 합계를 거래량 합계로 나눕니다. VWAP 위에서는 롱, 아래에서는 숏 방향만 봅니다. 좌우 설정 봉 수로 확정된 저점→고점 또는 고점→저점 중 폭이 최근 20봉 평균 고저폭의 2배 이상인 구간을 사용합니다.</p><p>구간을 32개 가격대로 나누고 각 봉의 거래량을 고저 범위에 균등 배분합니다. 가장 많은 구간의 중심이 추정 POC입니다. 체결별 분포와 다를 수 있습니다.</p><p>두 선이 한 가격대 폭 이내로 가까워지고 봉이 VWAP과 POC 가격대를 모두 건드린 뒤 두 선 위에서 양봉 마감하면 상승 구간의 롱 후보입니다. 하락 구간은 반대로 판정합니다. 구간당 첫 신호만 표시합니다. 진입 예시는 종가, 손절은 반응봉 저점 또는 고점, 목표는 위험폭의 3배입니다. 이력은 과거 신호이며 수수료와 체결 오차를 포함하지 않습니다.</p></details>':original[1]
-  document.querySelector('thead').innerHTML=volumeMode?'<tr><th>마감 (KST)</th><th>방향</th><th>진입</th><th>손절</th><th>목표</th></tr>':original[2]
+  document.querySelector('h3').textContent='CHoCH + Liquidity Sweep'
+  $('legend').innerHTML=original[0]
+  $('rules').innerHTML=original[1]
+  document.querySelector('thead').innerHTML=original[2]
   if(liquidityMode){
     document.querySelector('h3').textContent='Liquidity · IFVG 전환 이력 (KST)'
     $('legend').innerHTML='<small>상단 BSL · 하단 SSL　<span class="up">■ 상승 IFVG</span>　<span class="down">■ 하락 IFVG</span>　보라색 CISD</small>'
@@ -270,75 +269,7 @@ function fvgScreen(bars,start){
   const shown=zones.filter(z=>(z.end??bars.length)>=start)
   $('log').innerHTML=shown.slice(-8).reverse().map(z=>'<tr><td>'+time(bars[z.i].t)+'</td><td>'+range(z)+'</td><td>'+fmt(z.entry)+'</td><td>'+(z.hit?time(bars[z.end].t):z.invalid?'무효':z.end?'교체':state)+'</td></tr>').join('')||'<tr><td colspan="4">표시 구간에 조건을 충족한 FVG가 없습니다.</td></tr>'
   const gaps=priceGaps(bars).filter(z=>z.i>=start||(!z.fill&&bars.slice(start).some(b=>b.l<=z.hi&&b.h>=z.lo)))
-  draw(bars,[],null,start,null,{shown,active,setup,d,gaps})
-}
-
-function volumeSetup(bars,n){
-  // Confirm pivots only once n candles have closed to their right.
-  const vw=[],signals=[]
-  let high,low,leg
-  for(let i=0;i<bars.length;i++){
-    const b=bars[i],sample=bars.slice(Math.max(0,i-19),i+1)
-    const base=sample.reduce((s,r)=>s+r.volume,0)
-    const avg=i>=19&&base>0?sample.reduce((s,r)=>s+r.quote,0)/base:NaN
-    vw.push(avg)
-    if(i<2*n)continue
-    const j=i-n,p=bars[j],around=bars.slice(j-n,i+1)
-    const top=around.every(r=>r===p||r.h<p.h),bottom=around.every(r=>r===p||r.l>p.l)
-    const d=top&&!bottom?1:bottom&&!top?-1:0
-    const a=d>0?low:high
-    if(d&&a!=null&&i>=19){
-      const move=bars.slice(a,j+1)
-      const min=Math.min(...move.map(r=>r.l)),max=Math.max(...move.map(r=>r.h))
-      const width=(max-min)/32
-      const mean=sample.reduce((s,r)=>s+r.h-r.l,0)/sample.length
-      if(width>0&&max-min>=2*mean&&(d>0?bars[a].l===min&&p.h===max:bars[a].h===max&&p.l===min)){
-        const bins=Array(32).fill(0)
-        for(const r of move){
-          if(r.h===r.l){bins[Math.min(31,Math.floor((r.l-min)/width))]+=r.volume;continue}
-          bins.forEach((_,k)=>{
-            const from=min+k*width
-            bins[k]+=r.volume*Math.max(0,Math.min(r.h,from+width)-Math.max(r.l,from))/(r.h-r.l)
-          })
-        }
-        const peak=Math.max(...bins)
-        if(peak>0)leg={a,j,d,bins,min,max,width,peak,poc:min+(bins.indexOf(peak)+.5)*width}
-      }
-    }
-    if(top)high=j
-    if(bottom)low=j
-    if(!leg)continue
-    const {poc,width,d:dir}=leg
-    if(dir>0?b.c<leg.min||b.c>leg.max:b.c>leg.max||b.c<leg.min){leg=null;continue}
-    if(leg.hit)continue
-    const near=Math.abs(avg-poc)<=width
-    const touch=b.l<=poc+width/2&&b.h>=poc-width/2&&b.l<=avg&&b.h>=avg
-    const reaction=(b.c-b.o)*dir>0&&(b.c-avg)*dir>0&&(b.c-poc)*dir>0
-    if(near&&touch&&reaction){
-      const stop=dir>0?b.l:b.h,target=b.c+3*(b.c-stop)
-      if(target>0){
-        leg.hit={i,d:dir,entry:b.c,stop,target}
-        signals.push(leg.hit)
-      }
-    }
-  }
-  return {vw,signals,leg}
-}
-function volumeScreen(bars,start){
-  const model=volumeSetup(bars,+$('depth').value)
-  const {vw,signals,leg}=model,b=bars.at(-1),avg=vw.at(-1)
-  const dir=Math.sign(b.c-avg),near=leg&&Math.abs(leg.poc-avg)<=leg.width
-  const hits=signals.filter(s=>s.i>=start).reverse()
-  const last=leg?.hit
-  $('price').textContent=fmt(b.c)
-  $('stamp').textContent=time(b.t)+' 마감 KST'
-  $('signal').textContent=!Number.isFinite(avg)?'거래량 부족':last?.i===bars.length-1?side(last.d)+' 후보':
-    !leg||last?'새 구간 대기':dir!==leg.d?'방향 불일치':!near?'VWAP · POC 접근 대기':side(dir)+' 반응 대기'
-  $('signal').style.color=dir?color(dir):''
-  $('window').textContent=leg?'프로필 구간 '+time(bars[leg.a].t)+' → '+time(bars[leg.j].t)+' KST':'확정된 구간 없음'
-  $('metrics').innerHTML=[['VWAP · 20봉',Number.isFinite(avg)?fmt(avg):'—'],['POC · 추정',leg?fmt(leg.poc):'—'],['VWAP 방향',dir?side(dir):'중립'],['두 가격의 간격',leg&&avg?(100*Math.abs(avg-leg.poc)/avg).toFixed(2)+'%':'—']].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
-  $('log').innerHTML=hits.slice(0,8).map(s=>'<tr><td>'+time(bars[s.i].t)+'</td><td style="color:'+color(s.d)+'">'+side(s.d)+'</td><td>'+fmt(s.entry)+'</td><td>'+fmt(s.stop)+'</td><td>'+fmt(s.target)+'</td></tr>').join('')||'<tr><td colspan="5">최근 '+(bars.length-start)+'봉에서 조건을 충족한 반응봉이 없습니다.</td></tr>'
-  draw(bars,[],null,start,model)
+  draw(bars,[],null,start,{shown,active,setup,d,gaps})
 }
 
 function analyze(bars,n){
@@ -744,7 +675,7 @@ function liquidityScreen(main,start){
   const highs=qualified(bars,n,-1),lows=qualified(bars,n,1)
   $('price').textContent=fmt(last.c)
   $('stamp').textContent=time(last.t)+' 마감 KST'
-  draw(bars,[],null,start,null,null,{events:events.slice(-5),shifts:shifts.filter(s=>s.i>=start).slice(-4),targets:[highs[0],lows[0]].filter(Boolean)})
+  draw(bars,[],null,start,null,{events:events.slice(-5),shifts:shifts.filter(s=>s.i>=start).slice(-4),targets:[highs[0],lows[0]].filter(Boolean)})
   $('log').innerHTML=events.slice(-8).reverse().map(z=>'<tr><td>'+time(bars[z.flip].t)+'</td><td style="color:'+color(z.d)+'">'+side(z.d)+' IFVG</td><td>'+fmt(z.lo)+' – '+fmt(z.hi)+'</td><td>'+fmt(bars[z.flip].c)+'</td></tr>').join('')||'<tr><td colspan="4">표시 구간에 종가로 전환된 FVG가 없습니다.</td></tr>'
   if(!src.every(x=>x.rows))return
   const a=divergence(h,h2),b=divergence(m,m2),s=minuteShift(one,n).at(-1),session=sessions(m)
@@ -784,15 +715,11 @@ function liquidityScreen(main,start){
     '<br><b>확인 시각 KST</b> · 4H SMT '+(a?.t?time(a.t):'—')+' / 15m SMT '+(b?.t?time(b.t):'—')+' / 1m CISD '+(s?time(s.t):'—')
 }
 
-function draw(bars,events,watch,start,model,gap,liq){
+function draw(bars,events,watch,start,gap,liq){
   const el=$('chart'),w=el.clientWidth,h=Math.max(320,Math.min(580,innerHeight*.5))
   const list=bars.slice(start),right=w-82,step=right/list.length
   const levels=events.map(e=>e.v)
   if(watch)levels.push(watch.v)
-  if(model){
-    levels.push(...model.vw.slice(start).filter(Number.isFinite))
-    if(model.leg)levels.push(model.leg.min,model.leg.max)
-  }
   if(gap)for(const z of gap.shown)levels.push(z.lo,z.hi)
   if(gap?.active?.cisd||gap?.setup?.cisd)levels.push((gap.active||gap.setup).high.v*gap.d)
   if(liq)levels.push(...liq.targets.map(t=>t.v),...liq.events.flatMap(z=>[z.lo,z.hi]))
@@ -814,20 +741,6 @@ function draw(bars,events,watch,start,model,gap,liq){
   for(let i=start+Math.ceil(34/step);i<bars.length-30/step;i+=Math.ceil(92/step)){
     line(x(i),10,x(i),h-27,'#191d24')
     label(x(i),h-6,time(bars[i].t).slice(['1d','1w','4h'].includes(tf)?0:6,['1d','1w','4h'].includes(tf)?5:11),'#929caf')
-  }
-  if(model){
-    const {leg,vw}=model
-    if(leg){
-      const left=Math.max(0,x(leg.a))
-      leg.bins.forEach((v,k)=>{
-        const top=y(leg.min+(k+1)*leg.width)
-        out+='<rect x="'+left+'" y="'+top+'" width="'+(v/leg.peak*Math.min(right*.2,right-left))+'" height="'+Math.max(.6,y(leg.min+k*leg.width)-top-.6)+'" fill="'+(v===leg.peak?'#ffc34d':'#558ddd')+'" opacity=".55"/>'
-      })
-      line(left,y(leg.poc),right,y(leg.poc),'#ff5877')
-      label(right-4,y(leg.poc)-5,'POC','#ff7087','end')
-    }
-    for(let i=start+1;i<bars.length;i++)if(Number.isFinite(vw[i-1])&&Number.isFinite(vw[i]))line(x(i-1),y(vw[i-1]),x(i),y(vw[i]),'#67b5ff')
-    for(const s of model.signals.filter(s=>s.i>=start))label(Math.max(6,x(s.i)),s.d>0?y(bars[s.i].l)+16:y(bars[s.i].h)-9,s.d>0?'▲':'▼',color(s.d))
   }
   if(gap){
     const {shown,active,d,setup}=gap,c=color(d)
@@ -939,7 +852,6 @@ function render(){
   const last=bars.at(-1),start=Math.max(0,bars.length-Number($('range').value))
   if(liquidityMode)return liquidityScreen(bars,start)
   if(fvgMode)return fvgScreen(bars,start)
-  if(volumeMode)return volumeScreen(bars,start)
   const {trend,watch,events}=analyze(bars,Number($('depth').value))
   const visible=events.filter(e=>e.i>=start),sweeps=visible.filter(e=>e.type==='SWEEP')
   const hit=sweeps.at(-1)
