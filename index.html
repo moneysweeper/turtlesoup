@@ -382,7 +382,7 @@ function liquidityBars(s,interval){
   const key=s+interval,old=liquidityCache.get(key)
   const step={'4h':14400000,'15m':900000,'1m':60000}[interval]
   if(old&&Date.now()<old.until)return old
-  const item={until:Infinity}
+  const item={until:Infinity,rows:old?.rows}
   liquidityCache.set(key,item)
   fetch('https://data-api.binance.vision/api/v3/klines?symbol='+s+'USDT&interval='+interval+'&limit=300',{signal:AbortSignal.timeout(9000),cache:'no-store'})
   .then(r=>{if(!r.ok)throw Error();return r.json()})
@@ -391,7 +391,7 @@ function liquidityBars(s,interval){
     if(rows.length<30||rows.some(b=>!(b.l>0&&b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c))))throw Error()
     item.rows=rows
     item.until=Math.max(Date.now()+9000,rows.at(-1).t+step)
-  }).catch(()=>{item.error=true;item.until=Date.now()+10000})
+  }).catch(()=>{item.rows=null;item.error=true;item.until=Date.now()+10000})
   .finally(()=>{if(liquidityMode)render()})
   return item
 }
@@ -487,9 +487,15 @@ function liquidityScreen(main,start){
   $('window').textContent='비교 '+peer+' · 마감봉 기준'
   $('signal').style.color=''
   $('signal').textContent=src.some(x=>x.error)?'일부 시세 오류 · 재조회 대기':'다중 시간봉 조회 중'
-  for(const id of ['metrics','log','chart','stamp','ohlc','price','summary'])$(id).textContent=''
-  $('chart').onpointermove=$('chart').onpointerleave=null
-  if(!bars)return
+  // Keep the chart and history mounted while refreshing. draw reads clientWidth.
+  if(!src.every(x=>x.rows)){
+    for(const id of ['metrics','summary'])$(id).textContent=''
+  }
+  if(!bars){
+    for(const id of ['log','chart','stamp','ohlc','price'])$(id).textContent=''
+    $('chart').onpointermove=$('chart').onpointerleave=null
+    return
+  }
   start=Math.max(0,bars.length-Number($('range').value))
   const last=bars.at(-1),flips=inversions(bars),events=flips.filter(z=>z.flip>=start)
   const shifts=minuteShift(bars,n)
@@ -667,9 +673,9 @@ function render(){
     const peer=$('peer').value
     $('peer').innerHTML=coins.filter(s=>s!==coin).map(s=>'<option>'+s+'</option>').join('')
     if(peer&&peer!==coin)$('peer').value=peer
-    $('summary').textContent=''
   }
   if(!bars){
+    $('summary').textContent=''
     for(const id of ['price','stamp','signal','metrics','log','window','ohlc'])$(id).textContent=''
     $('chart').onpointermove=$('chart').onpointerleave=null
     $('chart').innerHTML='<p style="text-align:center;padding:15vh 0">'+(bars===null?'Binance 시세 조회 실패 · 10초 후 다시 시도합니다':'마감봉 조회 중…')+'</p>'
@@ -713,7 +719,14 @@ async function refresh(){
 }
 $('coins').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key){coin=key;render()}}
 $('frames').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key&&key!==tf){tf=key;$('minute').checked=false;data={};render();refresh()}}
-$('minute').onchange=$('peer').onchange=$('method').onchange=$('bias').onchange=$('depth').onchange=$('range').onchange=window.onresize=render
+$('minute').onchange=$('peer').onchange=$('method').onchange=$('bias').onchange=$('depth').onchange=$('range').onchange=render
+let layoutWidth=document.documentElement.clientWidth
+window.onresize=()=>{
+  const width=document.documentElement.clientWidth
+  if(liquidityMode&&layoutWidth===width)return
+  layoutWidth=width
+  render()
+}
 $('reload').onclick=refresh
 render()
 refresh()
