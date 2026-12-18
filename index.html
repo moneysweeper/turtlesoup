@@ -28,7 +28,7 @@ h2,h3{margin:0}h2{font-size:19px}#price{font-size:22px}#chart{position:relative;
 <div class="row"><h2 id="symbol"></h2><b id="price"></b><small id="stamp"></small><b class="right" id="signal"></b></div>
 <div id="ohlc"></div>
 <div id="legend"><div class="row"><b>CHoCH Sweep</b><small>━ 구조 전환 · BOS 추세 지속 · ┄ SWEEP 유동성 회수</small></div></div>
-<div id="liqtools" hidden><label>SMT 비교 <select id="peer"></select></label>　<label><input type="checkbox" id="minute"> 1분 진입 차트</label>　<label>분석 방식 <select id="model"><option value="video">일봉 SMT + PSP</option><option value="classic">기존 4시간</option></select></label> <label hidden><input type="checkbox" id="strictSMT" checked> 2단계 SMT 필수</label></div>
+<div id="liqtools" hidden><label>SMT 비교 <select id="peer"></select></label>　<label><input type="checkbox" id="minute"> 1분 진입 차트</label>　<label>분석 방식 <select id="model"><option value="video">일봉 SMT + PSP</option><option value="cycle">90분 SMT + 5분 CISD</option><option value="classic">기존 4시간</option></select></label> <label hidden><input type="checkbox" id="strictSMT" checked> 2단계 SMT 필수</label></div>
 <div id="chart"></div>
 </section>
 <section class="history"><div class="row"><h3>CHoCH + Liquidity Sweep</h3><small id="window"></small></div>
@@ -69,7 +69,7 @@ $('tabs').onclick=e=>{
     document.querySelector('h3').textContent='Liquidity · IFVG 전환 이력 (KST)'
     $('legend').innerHTML='<small>상단 BSL · 하단 SSL　<span class="up">■ 상승 IFVG</span>　<span class="down">■ 하락 IFVG</span>　보라색 CISD</small>'
     document.querySelector('thead').innerHTML='<tr><th>전환 마감</th><th>방향</th><th>갭 범위</th><th>전환 종가</th></tr>'
-    $('rules').innerHTML='<details><summary>Liquidity 판정 기준과 영상 적용 범위</summary><p>고점 위와 저점 아래의 유동성은 미돌파 스윙으로 추정합니다. 3봉 FVG의 반대 경계를 종가가 처음 넘으면 IFVG가 됩니다. 차트는 최근 전환 5개와 스윕 후 연속 음봉·양봉의 첫 시가를 종가로 돌파한 CISD 최대 4개를 표시합니다.</p><p>영상 모드는 UTC 당일 마감된 15분봉으로 전일 고점 또는 저점을 한 종목만 돌파했는지 판단합니다. PSP는 대상 종목의 당일 극값이 좌우 1시간봉보다 뚜렷하고 두 종목의 해당 봉 몸통 방향이 반대일 때 다음 봉 마감으로 확정합니다. 이후 C2에서 직전 10봉 기준 15분 SMT와 POI를 함께 요구하며 1분 CISD 종가 돌파만 인정합니다. MSS는 반전 전 최근 반대 스윙 종가 돌파입니다. R은 확인 종가 기준 수수료 제외 목표 손익비입니다.</p><p>기존 4시간 모드에서는 동일 시각 두 종목 중 한쪽만 직전 10봉 고점 또는 저점을 넘는 경우를 SMT로 봅니다. 최근 12봉에서 같은 방향 괴리가 한 봉 이상 간격을 두고 두 번 발생하면 2단계입니다. 저점 괴리는 롱, 고점 괴리는 숏입니다. 4시간 몸통이 범위의 50% 이상이면 그 방향을 사용합니다. 기본 필터는 4시간과 15분의 같은 방향 2단계 SMT도 요구합니다. 해제하면 몸통으로만 방향을 정합니다.</p><p>15분 C2는 미돌파 스윙을 쓸고 회복하거나 같은 방향 FVG에 처음 닿아 반대 경계를 종가로 지킨 봉입니다. 직전 봉의 저점(숏은 고점)을 넘었다가 종가로 회복해야 합니다. C3·C4는 이후 두 마감봉으로, C2 이후 확정된 1분 보호 스윙이 필요합니다. 무효화 가격은 C2 극값 또는 새 보호 스윙입니다. 방향 확인 후 해당 단계에서 1분 CISD 또는 기존 모드의 반전 구간 IFVG를 확인하고 15분봉과 신호가 모두 마감된 시점에만 신규 후보로 표시합니다. 목표는 반대편 첫 미돌파 15분 스윙입니다. BSL은 고점 위, SSL은 저점 아래이며 가까운 순서로 최대 두 개를 표시합니다.</p><p>세션은 UTC 기준 아시아 00~08시, 런던 08~13시, 뉴욕 AM 13~17시, PM 17~21시로 고정합니다. 이전 세션이 그 앞 세션의 한쪽 극값을 넘고 회복하면 다음 세션의 확장 방향을 추정합니다. 21~24시는 직전 결과를 유지합니다. 시간과 수치 기준은 암호화폐용 구현 가정입니다. 세션·4시간 목표는 참고용입니다. 1분 차트를 해제하면 선택 시간봉 차트로 돌아갑니다.</p></details>'
+    $('rules').innerHTML='<details><summary>Liquidity 판정 기준과 영상 적용 범위</summary><p>고점 위와 저점 아래의 유동성은 미돌파 스윙으로 추정합니다. 3봉 FVG의 반대 경계를 종가가 처음 넘으면 IFVG가 됩니다. 차트는 최근 전환 5개와 스윕 후 연속 음봉·양봉의 첫 시가를 종가로 돌파한 CISD 최대 4개를 표시합니다.</p><p>90분 모드는 전일 SMT와 미소진 반대편 전일 목표를 확인합니다. UTC 기준 15분봉 6개로 합친 90분봉에서 2단계 SMT, 이후 몸통 비율 50% 이상 확장, 두 종목의 동시 형성 15분 FVG 중 대상만 부분 접촉, 그 구간에서 스윕한 뒤 5분 CISD 순입니다. 무효화는 FVG 반대 경계입니다. 세션 반전은 직전 세션 극값을 넘고 회복한 방향의 몸통을 요구합니다. 꼬리 40% 이상이면 다음 세션, 미만이면 현 세션을 관찰합니다. 같은 쪽 미돌파 스윙 2개 이상은 실패 스윙 후보로 표시합니다. 비율과 갭 대응 기준은 구현 가정입니다.</p><p>일봉 PSP 모드는 UTC 당일 마감된 15분봉으로 전일 고점 또는 저점을 한 종목만 돌파했는지 판단합니다. PSP는 대상 종목의 당일 극값이 좌우 1시간봉보다 뚜렷하고 두 종목의 해당 봉 몸통 방향이 반대일 때 다음 봉 마감으로 확정합니다. 이후 C2에서 직전 10봉 기준 15분 SMT와 POI를 함께 요구하며 1분 CISD 종가 돌파만 인정합니다. MSS는 반전 전 최근 반대 스윙 종가 돌파입니다. R은 확인 종가 기준 수수료 제외 목표 손익비입니다.</p><p>기존 4시간 모드에서는 동일 시각 두 종목 중 한쪽만 직전 10봉 고점 또는 저점을 넘는 경우를 SMT로 봅니다. 최근 12봉에서 같은 방향 괴리가 한 봉 이상 간격을 두고 두 번 발생하면 2단계입니다. 저점 괴리는 롱, 고점 괴리는 숏입니다. 4시간 몸통이 범위의 50% 이상이면 그 방향을 사용합니다. 기본 필터는 4시간과 15분의 같은 방향 2단계 SMT도 요구합니다. 해제하면 몸통으로만 방향을 정합니다.</p><p>15분 C2는 미돌파 스윙을 쓸고 회복하거나 같은 방향 FVG에 처음 닿아 반대 경계를 종가로 지킨 봉입니다. 직전 봉의 저점(숏은 고점)을 넘었다가 종가로 회복해야 합니다. C3·C4는 이후 두 마감봉으로, C2 이후 확정된 1분 보호 스윙이 필요합니다. 무효화 가격은 C2 극값 또는 새 보호 스윙입니다. 방향 확인 후 해당 단계에서 1분 CISD 또는 기존 모드의 반전 구간 IFVG를 확인하고 15분봉과 신호가 모두 마감된 시점에만 신규 후보로 표시합니다. 목표는 반대편 첫 미돌파 15분 스윙입니다. BSL은 고점 위, SSL은 저점 아래이며 가까운 순서로 최대 두 개를 표시합니다.</p><p>세션은 UTC 기준 아시아 00~08시, 런던 08~13시, 뉴욕 AM 13~17시, PM 17~21시로 고정합니다. 이전 세션이 그 앞 세션의 한쪽 극값을 넘고 회복하면 다음 세션의 확장 방향을 추정합니다. 21~24시는 직전 결과를 유지합니다. 시간과 수치 기준은 암호화폐용 구현 가정입니다. 세션·4시간 목표는 참고용입니다. 1분 차트를 해제하면 선택 시간봉 차트로 돌아갑니다.</p></details>'
   }
   if(fvgMode){
     document.querySelector('h3').textContent='FVG · 첫 되돌림 이력 (KST)'
@@ -380,7 +380,7 @@ function analyze(bars,n){
 const liquidityCache=new Map()
 function liquidityBars(s,interval){
   const key=s+interval,old=liquidityCache.get(key)
-  const step={'4h':14400000,'15m':900000,'1m':60000}[interval]
+  const step={'5m':300000,'4h':14400000,'15m':900000,'1m':60000}[interval]
   if(old&&Date.now()<old.until)return old
   const item={until:Infinity,rows:old?.rows}
   liquidityCache.set(key,item)
@@ -478,12 +478,65 @@ function sessions(rows){
   }
   const [base,prev,now]=groups.slice(-3)
   if(groups.length<3)return {note:'세션 자료 대기'}
-  const dirs=[1,-1].filter(d=>{
-    const v=extreme(base.rows,d)
-    return d*(extreme(prev.rows,d)-v)<0&&d*(prev.rows.at(-1).c-v)>0
+  const reversal=(prior,g)=>{
+    const a=g.rows,o=a[0].o,c=a.at(-1).c,h=extreme(a,-1),l=extreme(a,1)
+    const dirs=[1,-1].filter(d=>{
+      const key=extreme(prior.rows,d)
+      return d*(extreme(a,d)-key)<0&&d*(c-key)>0&&d*(c-o)>0
+    })
+    if(dirs.length!==1)return null
+    const d=dirs[0],wick=d>0?o-l:h-o
+    return {d,long:wick>=(h-l)*.4}
+  }
+  const last=reversal(base,prev),live=reversal(prev,now)
+  if(live)return {note:now.name+' '+side(live.d)+(live.long?' 긴 꼬리 · 다음 세션 확장 관찰':' 짧은 꼬리 · 현 세션 반전 관찰')}
+  if(last?.long){
+    const held=last.d*(extreme(now.rows,last.d)-extreme(prev.rows,last.d))>0
+    return {note:prev.name+' 긴 꼬리 → '+now.name+(held?' '+side(last.d)+' 확장 관찰':' 반전 무효')}
+  }
+  return {note:now.name+' 명확한 반전 없음 · 다음 세션 대기'}
+}
+function cyclePlan(m,peer,five,n,bias){
+  if(!bias.d)return {wait:bias.gate}
+  const {d,t}=bias,day=Math.floor((t-1)/86400000)*86400000
+  const end=m.at(-1).t,last=five.at(-1)
+  if(last.t<end||last.t>=end+900000)return {wait:'5분 동기화 대기'}
+  const target=extreme(m.filter(r=>r.t>day-86400000&&r.t<=day),-d)
+  const out={target,poi:d>0?'전일 저점 SMT':'전일 고점 SMT'}
+  if(d*(extreme(m.filter(r=>r.t>day),-d)-target)>=0)return {...out,wait:'전일 목표 소진'}
+  const pack=rows=>{
+    const result=[]
+    for(let i=5;i<rows.length;i++){
+      if(rows[i].t%5400000)continue
+      const block=rows.slice(i-5,i+1)
+      if(block[5].t-block[0].t===4500000)result.push({t:block[5].t,o:block[0].o,c:block[5].c,l:extreme(block,1),h:extreme(block,-1)})
+    }
+    return result
+  }
+  const a=pack(m),b=pack(peer),pair=divergence(a,b)
+  if(pair?.count!==2||pair.d!==d||pair.t<t)return {...out,wait:'90분 2단계 SMT 대기'}
+  out.pair=pair.t
+  const expansion=a.find(r=>r.t>pair.t&&d*(r.c-r.o)>0&&Math.abs(r.c-r.o)>=(r.h-r.l)*.5)
+  if(!expansion)return {...out,wait:'90분 확장봉 대기'}
+  out.expansion=expansion.t
+  const gaps=rows=>priceGaps(rows).filter(z=>z.d===d&&rows[z.i].t>=expansion.t-5400000)
+  const peerGaps=new Map(gaps(peer).map(z=>[peer[z.i].t,z]))
+  const gap=gaps(m).reverse().find(z=>{
+    const other=peerGaps.get(m[z.i].t)
+    return other&&z.touch!=null&&m[z.touch].t>expansion.t&&other.touch==null&&z.fill==null
   })
-  const d=dirs.length===1?dirs[0]:0
-  return {note:prev.name+' → '+now.name+' · '+(d?side(d)+' 확장 가설 · '+(d*(now.rows.at(-1).c-now.rows[0].o)>0?'방향 일치':'미확인'):'단일 반전 없음')}
+  if(!gap)return {...out,wait:'15분 FVG 접촉 괴리 대기'}
+  const touch=m[gap.touch].t
+  out.poi='FVG '+fmt(gap.lo)+' – '+fmt(gap.hi)
+  out.stop=d>0?gap.lo:gap.hi
+  if(five.some(r=>r.t>touch&&d*(extreme([r],d)-out.stop)<=0))return {...out,wait:'FVG 무효'}
+  const hit=minuteShift(five,n).find(x=>x.d===d&&x.t>touch&&x.edge>=gap.lo&&x.edge<=gap.hi)
+  if(!hit)return {...out,wait:'5분 CISD 대기'}
+  const entry=five[hit.i].c,risk=d*(entry-out.stop)
+  const later=five.slice(hit.i+1)
+  if(risk<=0||later.some(r=>d*(extreme([r],d)-out.stop)<=0))return {...out,wait:'FVG 무효'}
+  if(five.some(r=>r.t>end&&d*(extreme([r],-d)-target)>=0))return {...out,wait:'전일 목표 소진'}
+  return {...out,entry,hit:{name:'5분 CISD',t:hit.t},rr:d*(target-entry)/risk,wait:last.t===hit.t?null:'확인 이력'}
 }
 // Reconstruct the developing UTC day and completed hours from synchronized 15m closes.
 function videoSetup(m,peer){
@@ -597,10 +650,14 @@ function liquidityPlan(m,one,n,d,ready,video){
 function liquidityScreen(main,start){
   const peer=$('peer').value
   const src=[liquidityBars(coin,'4h'),liquidityBars(peer,'4h'),liquidityBars(coin,'15m'),liquidityBars(peer,'15m'),liquidityBars(coin,'1m')]
-  const [h,h2,m,m2,one]=src.map(x=>x.rows)
+  const cycle=$('model').value==='cycle'
+  if(cycle)src.push(liquidityBars(coin,'5m'))
+  const [h,h2,m,m2,one,five]=src.map(x=>x.rows)
   const n=+$('depth').value
-  const bars=$('minute').checked?one:main
-  $('symbol').textContent=coin+'/USDT · '+($('minute').checked?'1분':frames[tf])
+  const intervalLabel=cycle?'5분':'1분'
+  $('minute').nextSibling.nodeValue=' '+intervalLabel+' 진입 차트'
+  const bars=$('minute').checked?(cycle?five:one):main
+  $('symbol').textContent=coin+'/USDT · '+($('minute').checked?intervalLabel:frames[tf])
   $('window').textContent='비교 '+peer+' · 마감봉 기준'
   $('signal').style.color=''
   $('signal').textContent=src.some(x=>x.error)?'일부 시세 오류 · 재조회 대기':'다중 시간봉 조회 중'
@@ -625,13 +682,13 @@ function liquidityScreen(main,start){
   const a=divergence(h,h2),b=divergence(m,m2),s=minuteShift(one,n).at(-1),session=sessions(m)
   const bar=h.at(-1),body=(bar.c-bar.o)/(bar.h-bar.l||1)
   const retest=s&&one.slice(s.i+1).find(r=>r.l<=s.v&&r.h>=s.v)
-  const video=$('model').value==='video'?videoSetup(m,m2):null
+  const video=cycle||$('model').value==='video'?videoSetup(m,m2):null
   const strict=$('strictSMT').checked
   const d=video?video.d:strict?(a?.count===2&&b?.count===2&&a.d===b.d?a.d:0):Math.sign(body)
-  const gate=src.some(x=>x.error||x.until===Infinity)? "시세 갱신 대기":video?video.gate:strict&&(!a||!b)?'비교 시각 불일치':strict&&!d?'2단계 SMT 일치 대기':body*d<.5?'4시간 몸통 확인 대기':strict&&b.t<a.t?'15분 재확인 대기':''
-  const plan=gate?{wait:gate}:liquidityPlan(m,one,n,d,video?video.psp:Math.max(bar.t,strict?b.t:0),video)
+  const gate=src.some(x=>x.error||x.until===Infinity)? "시세 갱신 대기":cycle?'':video?video.gate:strict&&(!a||!b)?'비교 시각 불일치':strict&&!d?'2단계 SMT 일치 대기':body*d<.5?'4시간 몸통 확인 대기':strict&&b.t<a.t?'15분 재확인 대기':''
+  const plan=gate?{wait:gate}:cycle?cyclePlan(m,m2,five,n,video):liquidityPlan(m,one,n,d,video?video.psp:Math.max(bar.t,strict?b.t:0),video)
   const current=!plan.wait
-  const status=(plan.stage?'C'+plan.stage+' · '+side(d)+' ':'')+(plan.wait||'후보 · 1분 '+plan.hit.name+' 확인')
+  const status=(cycle&&d?side(d)+' · ':plan.stage?'C'+plan.stage+' · '+side(d)+' ':'')+(plan.wait||'후보 · '+(cycle?'':'1분 ')+plan.hit.name+' 확인')
   $('signal').textContent=status
   if(current)$('signal').style.color=color(d)
   const smt=t=>!t?'비교 불가':t.count?side(t.d)+' '+t.count+'단계':'미감지'
@@ -640,10 +697,14 @@ function liquidityScreen(main,start){
   $('metrics').innerHTML=[['4시간 SMT',smt(a)],['15분 SMT',smt(b)],['4시간 몸통',Math.round(Math.abs(body)*100)+'% · '+(body>0?'양봉':body<0?'음봉':'도지')],['최근 1분 CISD',s?side(s.d)+' '+fmt(s.v):'—']].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
   const ladder=list=>list.slice(0,2).map(p=>fmt(p.v)).join(' → ')||'—'
   const nearest=[highs[0],lows[0]].filter(Boolean).sort((a,b)=>Math.abs(a.v-last.c)-Math.abs(b.v-last.c))[0]
-  $('summary').innerHTML=(video?'<b>일봉 SMT</b> '+(video.d?side(video.d)+' '+time(video.t):'—')+' · 1시간 PSP '+(video.psp?time(video.psp):'—')+' · 15분 SMT '+(video.smt?time(video.smt):'—')+' KST<br>':'')+
+  const fs=[-1,1].map(dir=>resting(m,n,dir))
+  const pressure=fs.map((list,k)=>list.length>=2?(k?'하단 ':'상단 ')+ladder(list):'').filter(Boolean)
+  $('summary').innerHTML='<b>15분 미돌파 연속 스윙</b> · '+(pressure.join(' / ')||'없음')+
+    (d&&fs[d>0?1:0].length>=2?' · 진입 반대편 유동성 주의':'')+'<br>'+
+    (cycle?'<b>90분 2단계 SMT</b> '+(plan.pair?time(plan.pair):'—')+' · 확장 '+(plan.expansion?time(plan.expansion):'—')+' KST<br>':video?'<b>일봉 SMT</b> '+(video.d?side(video.d)+' '+time(video.t):'—')+' · 1시간 PSP '+(video.psp?time(video.psp):'—')+' · 15분 SMT '+(video.smt?time(video.smt):'—')+' KST<br>':'')+
     '<b>15분 관심 구간</b> · '+(plan.poi||'—')+' · '+status+
-    '<br>무효화 기준 '+textPrice(plan.stop)+' · 15분 목표 '+textPrice(plan.target)+(plan.hit?' · '+plan.hit.name+' '+time(plan.hit.t)+' KST':'')+
-    (plan.hit?'<br>확인 종가 '+fmt(plan.entry)+' · 목표 손익비 '+plan.rr.toFixed(2)+'R · MSS '+(plan.mss?'동반':'미확인'):'')+
+    '<br>무효화 기준 '+textPrice(plan.stop)+(cycle?' · 전일 목표 ':' · 15분 목표 ')+textPrice(plan.target)+(plan.hit?' · '+plan.hit.name+' '+time(plan.hit.t)+' KST':'')+
+    (plan.hit?'<br>확인 종가 '+fmt(plan.entry)+' · 목표 손익비 '+plan.rr.toFixed(2)+'R'+(cycle?'':' · MSS '+(plan.mss?'동반':'미확인')):'')+
     '<br><b>4시간 경로</b> · '+liquidityRoute(h,n)+
     '<br><b>차트 미돌파 스윙</b> · BSL '+ladder(highs)+' / SSL '+ladder(lows)+' · 최근접 '+textPrice(nearest?.v)+
     '<br><b>4시간 유동성</b> · 내부 FVG → 외부 스윙<br>'+ctx.targets.map(t=>(t.d>0?'상단 ':'하단 ')+textPrice(t.inner)+' → '+textPrice(t.outer)).join('　')+
@@ -842,7 +903,7 @@ async function refresh(){
 }
 $('coins').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key){coin=key;render()}}
 $('frames').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key&&key!==tf){tf=key;$('minute').checked=false;data={};render();refresh()}}
-$('model').onchange=()=>{$('strictSMT').parentElement.hidden=$('model').value==='video';render()}
+$('model').onchange=()=>{$('strictSMT').parentElement.hidden=$('model').value!=='classic';render()}
 $('strictSMT').onchange=$('minute').onchange=$('peer').onchange=$('method').onchange=$('bias').onchange=$('depth').onchange=$('range').onchange=render
 let layoutWidth=document.documentElement.clientWidth
 window.onresize=()=>{
