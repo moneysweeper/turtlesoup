@@ -1103,7 +1103,35 @@ window.onresize=()=>{
   render()
 }
 $('reload').onclick=refresh
-render()
+const settingsKey='turtlesoup.menus.v1'
+const controls=['depth','range','method','bias','peer','model','minute','strictSMT']
+function saveMenus(){
+  const saved={coin,tf,tab:liquidityMode?'liquidity':fvgMode?'fvg':'choch'}
+  for(const id of controls){
+    const el=$(id)
+    saved[id]=el.type==='checkbox'?el.checked:el.value
+  }
+  try{localStorage.setItem(settingsKey,JSON.stringify(saved))}catch{}
+}
+function restoreMenus(){
+  let saved
+  try{saved=JSON.parse(localStorage.getItem(settingsKey))}catch{return render()}
+  if(!saved||typeof saved!=='object')return render()
+  if(coins.includes(saved.coin))coin=saved.coin
+  if(Object.keys(frames).includes(saved.tf))tf=saved.tf
+  for(const s of coins)if(s!==coin)$('peer').add(new Option(s,s))
+  for(const id of controls){
+    const el=$(id),value=saved[id]
+    if(el.type==='checkbox'){
+      if(typeof value==='boolean')el.checked=value
+    }else if([...el.options].some(o=>o.value===value))el.value=value
+  }
+  $('strictSMT').parentElement.hidden=$('model').value!=='classic'
+  $('tabs').children[saved.tab==='liquidity'?2:saved.tab==='fvg'?1:0].click()
+}
+restoreMenus()
+for(const id of ['tabs','coins','frames'])$(id).addEventListener('click',saveMenus)
+for(const id of controls)$(id).addEventListener('change',saveMenus)
 refresh()
 setInterval(refresh,10000)
 </script></html>
