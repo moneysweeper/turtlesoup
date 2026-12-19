@@ -10,7 +10,14 @@ header{background:#12151b}header b{letter-spacing:2px}strong,.up{color:#33cfb2}.
 select,option,#reload{background:#191e26;border-color:#303742}button:hover,button[aria-pressed=true]{background:#25303a;color:white}#coins{display:flex;overflow:auto;border-bottom:1px solid #262a32}
 #coins button{flex:1;border-radius:0;white-space:nowrap;padding:12px;border-bottom:2px solid transparent}#coins button[aria-pressed=true]{border-bottom-color:#33cfb2;background:#112424}#coins span{margin-left:9px}
 h2,h3{margin:0}h2{font-size:19px}#price{font-size:22px}#chart{position:relative;cursor:crosshair}svg{display:block;width:100%}#cross{position:absolute;top:0;bottom:28px;border-left:1px dashed #8994aa;pointer-events:none}
-#ohlc{min-height:23px}#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}#metrics b{display:block;font-size:17px}
+.chart-panel{padding-top:6px}
+.quote{display:flex;align-items:baseline;justify-content:space-between;gap:0 8px;line-height:1.2;flex-wrap:wrap}
+.quote small{white-space:nowrap}
+#signal{flex:1;text-align:right;word-break:keep-all;overflow-wrap:anywhere}
+#ohlc{line-height:1.3;margin:2px 0}
+#legend .row{row-gap:0;line-height:1.3}
+@media(max-width:360px){#symbol{font-size:16px}#price{font-size:18px}}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}#metrics b{display:block;font-size:17px}
 .history{background:#11141a}table{width:100%;text-align:left;border-collapse:collapse;font-size:13px}td,th{padding:8px 0;border-top:1px solid #252932}th{color:#9ca6ba;font-weight:400}td:last-child,th:last-child{text-align:right}summary{cursor:pointer}
 @media(max-width:680px){#coins span{display:block;margin:0;font-size:11px}#coins button{padding:9px 3px}#frames{display:flex;width:100%;justify-content:space-between}button{padding:5px}#metrics{grid-template-columns:1fr 1fr}nav,header,.row{gap:7px}td,th{font-size:11px}#status{width:100%;order:3}#ohlc{font-size:11px}}
 #tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 2.5%;border-bottom:1px solid #262a32}
@@ -24,8 +31,9 @@ h2,h3{margin:0}h2{font-size:19px}#price{font-size:22px}#chart{position:relative;
 <header><b><strong>◈</strong> CHOCH SWEEP</b><small>Binance · 현물</small><span class="right" id="status"></span><button id="reload">↻ 새로고침</button></header>
 <div id="tabs"><button aria-pressed="true">CHOCH SWEEP</button><button aria-pressed="false">FVG</button><button aria-pressed="false">Liquidity</button></div><div id="coins"></div>
 <nav><div id="frames"></div><select id="method" aria-label="FVG 전환 방식" hidden><option>CISD</option><option>MSS</option></select><select id="bias" aria-label="FVG 방향" hidden><option value="1">롱</option><option value="-1">숏</option></select><label class="right">스윙 좌우 <select id="depth"><option value="2">2봉</option><option value="3" selected>3봉</option><option value="5">5봉</option></select></label><label>표시 <select id="range"><option>40</option><option selected>80</option><option>120</option></select>봉</label></nav>
-<section>
-<div class="row"><div><h2 id="symbol"></h2><small role="timer">봉 마감까지 <b id="remaining" style="color:#42cfb5;font-variant-numeric:tabular-nums"></b></small></div><b id="price"></b><small id="stamp"></small><b class="right" id="signal"></b></div>
+<section class="chart-panel">
+<div class="quote"><h2 id="symbol"></h2><b id="price"></b></div>
+<div class="quote"><small role="timer">봉 마감까지 <b id="remaining" style="color:#42cfb5;font-variant-numeric:tabular-nums"></b></small><b id="signal"></b></div>
 <div id="ohlc"></div>
 <div id="legend"><div class="row"><b>CHoCH Sweep</b><small>━ 구조 전환 · BOS 추세 지속 · ┄ SWEEP 유동성 회수</small></div></div>
 <div id="liqtools" hidden><label>SMT 비교 <select id="peer"></select></label>　<label><input type="checkbox" id="minute"> 1분 진입 차트</label>　<label>분석 방식 <select id="model"><option value="video">일봉 SMT + PSP</option><option value="cycle">90분 SMT + 5분 CISD</option><option value="route">4시간 FVG + 1시간 스윕</option><option value="inside">인사이드 바 + FVG SMT</option><option value="c3">90분 C3 + 2분 CISD</option><option value="reverse">4시간 POI + 반대편 SMT</option><option value="classic">기존 4시간</option></select></label> <label hidden><input type="checkbox" id="strictSMT" checked> 2단계 SMT 필수</label></div>
@@ -247,7 +255,6 @@ function fvgScreen(bars,start){
     cisd?(setup?.breakIndex?'CISD 확정 · FVG 대기':setup?'스윕 확인 · CISD 종가 대기':'스윕 대기'):
     setup?.breakIndex?'MSS 확인 · 3번째 봉 대기':setup?'스윕 확인 · MSS 대기':'스윕 대기'
   $('price').textContent=fmt(last.c)
-  $('stamp').textContent=time(last.t)+' 마감 KST'
   if(bias===-d)state='일봉 반대 · '+state.replace('잠정 진입 후보','관망').replace('진입 후보','관망')
   else if(bias===d)state='일봉 일치 · '+state
   else if(bias===null)state='일봉 미확인 · '+state
@@ -787,7 +794,7 @@ function liquidityScreen(main,start){
     for(const id of ['metrics','summary'])$(id).textContent=''
   }
   if(!bars){
-    for(const id of ['log','chart','stamp','ohlc','price'])$(id).textContent=''
+    for(const id of ['log','chart','ohlc','price'])$(id).textContent=''
     $('chart').onpointermove=$('chart').onpointerleave=null
     return
   }
@@ -796,7 +803,6 @@ function liquidityScreen(main,start){
   const shifts=minuteShift(bars,n)
   const highs=qualified(bars,n,-1),lows=qualified(bars,n,1)
   $('price').textContent=fmt(last.c)
-  $('stamp').textContent=time(last.t)+' 마감 KST'
   draw(bars,[],null,start,null,{events:events.slice(-5),shifts:shifts.filter(s=>s.i>=start).slice(-4),targets:[highs[0],lows[0]].filter(Boolean)})
   $('log').innerHTML=events.slice(-8).reverse().map(z=>'<tr><td>'+time(bars[z.flip].t)+'</td><td style="color:'+color(z.d)+'">'+side(z.d)+' IFVG</td><td>'+fmt(z.lo)+' – '+fmt(z.hi)+'</td><td>'+fmt(bars[z.flip].c)+'</td></tr>').join('')||'<tr><td colspan="4">표시 구간에 종가로 전환된 FVG가 없습니다.</td></tr>'
   if(!src.every(x=>x.rows))return
@@ -1003,7 +1009,7 @@ function render(){
   }
   if(!bars){
     $('summary').textContent=''
-    for(const id of ['price','stamp','signal','metrics','log','window','ohlc'])$(id).textContent=''
+    for(const id of ['price','signal','metrics','log','window','ohlc'])$(id).textContent=''
     $('chart').onpointermove=$('chart').onpointerleave=null
     $('chart').innerHTML='<p style="text-align:center;padding:15vh 0">'+(bars===null?'Binance 시세 조회 실패 · 10초 후 다시 시도합니다':'마감봉 조회 중…')+'</p>'
     return
@@ -1015,7 +1021,6 @@ function render(){
   const visible=events.filter(e=>e.i>=start),sweeps=visible.filter(e=>e.type==='SWEEP')
   const hit=sweeps.at(-1)
   $('price').textContent=fmt(last.c)
-  $('stamp').textContent=time(last.t)+' 마감 KST'
   $('signal').textContent=hit?.i===bars.length-1?side(hit.d)+' 후보':watch?side(watch.d)+' 스윕 대기':'관망'
   $('signal').style.color=trend?color(trend):''
   draw(bars,visible,watch,start)
