@@ -44,7 +44,8 @@ h2,h3{margin:0}h2{font-size:19px}#price{font-size:22px}#chart{position:relative;
 @media(max-width:365px){#method:not([hidden])~label .full-ob{display:none}#method:not([hidden])~label .short-ob{display:inline}}
 </style>
 <header><b><strong>◈</strong> CHOCH SWEEP</b><small>Binance · 현물</small><span class="right" id="status"></span><button id="reload">↻ 새로고침</button></header>
-<div id="tabs"><button aria-pressed="true">CHOCH SWEEP</button><button aria-pressed="false">FVG</button><button aria-pressed="false">Liquidity</button></div><div id="coins"></div>
+<div id="coins"></div>
+<div id="tabs"><button aria-pressed="true">CHOCH SWEEP</button><button aria-pressed="false">FVG</button><button aria-pressed="false">Liquidity</button></div>
 <nav><div id="frames"></div><div class="settings"><select id="method" aria-label="FVG 전환 방식" hidden><option>CISD</option><option>MSS</option></select><label class="right">스윙<span class="detail"> 좌우</span> <select id="depth"><option value="2">2봉</option><option value="3" selected>3봉</option><option value="5">5봉</option></select></label><label>표시 <select id="range"><option>40</option><option selected>80</option><option>120</option></select>봉</label><label style="white-space:nowrap"><input type="checkbox" id="ob"> <span class="full-ob">Order Block</span><span class="short-ob" title="Order Block">OB</span></label><input type="checkbox" id="flow" checked hidden></div></nav>
 <section class="chart-panel">
 <div class="quote"><h2 id="symbol"></h2><b id="price"></b></div>
