@@ -35,7 +35,7 @@ h2,h3{margin:0}h2{font-size:19px}#price{font-size:22px}#chart{position:relative;
 </style>
 <header><b><strong>◈</strong> CHOCH SWEEP</b><small>Binance · 현물</small><span class="right" id="status"></span><button id="reload">↻ 새로고침</button></header>
 <div id="tabs"><button aria-pressed="true">CHOCH SWEEP</button><button aria-pressed="false">FVG</button><button aria-pressed="false">Liquidity</button></div><div id="coins"></div>
-<nav><div id="frames"></div><select id="method" aria-label="FVG 전환 방식" hidden><option>CISD</option><option>MSS</option></select><select id="bias" aria-label="FVG 방향" hidden><option value="1">롱</option><option value="-1">숏</option></select><label class="right">스윙 좌우 <select id="depth"><option value="2">2봉</option><option value="3" selected>3봉</option><option value="5">5봉</option></select></label><label>표시 <select id="range"><option>40</option><option selected>80</option><option>120</option></select>봉</label><label style="white-space:nowrap"><input type="checkbox" id="ob"> Order Block</label><label id="flowToggle" hidden><input type="checkbox" id="flow" checked> 매수·매도 강도</label></nav>
+<nav><div id="frames"></div><select id="method" aria-label="FVG 전환 방식" hidden><option>CISD</option><option>MSS</option></select><select id="bias" aria-label="FVG 방향" hidden><option value="1">롱</option><option value="-1">숏</option></select><label class="right">스윙 좌우 <select id="depth"><option value="2">2봉</option><option value="3" selected>3봉</option><option value="5">5봉</option></select></label><label>표시 <select id="range"><option>40</option><option selected>80</option><option>120</option></select>봉</label><label style="white-space:nowrap"><input type="checkbox" id="ob"> Order Block</label><input type="checkbox" id="flow" checked hidden></nav>
 <section class="chart-panel">
 <div class="quote"><h2 id="symbol"></h2><b id="price"></b></div>
 <div class="quote"><small role="timer">봉 마감까지 <b id="remaining" style="color:#42cfb5;font-variant-numeric:tabular-nums"></b></small><b id="signal"></b></div>
@@ -1231,7 +1231,6 @@ function renderCoins(){
   }).join('')
 }
 function render(){
-  $('flowToggle').hidden=!$('ob').checked
   $('obInfo').hidden=true 
   renderCoins()
   $('frames').innerHTML=Object.entries(frames).map(([k,v])=>'<button data-key="'+k+'" aria-pressed="'+(tf===k)+'">'+v+'</button>').join('')
