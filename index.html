@@ -260,7 +260,7 @@ function fvgScreen(bars,start){
   const last=bars.at(-1),live=bars.live
   const range=z=>fmt(z.lo)+' – '+fmt(z.hi)
   document.querySelector('h3').textContent=$('method').value+' + FVG · 첫 되돌림 이력 (KST)'
-  $('price').textContent=fmt(last.c)
+  $('price').textContent=fmt(bars.live?.c??last.c)
   $('window').textContent=live?'진행봉 현재가 '+fmt(live.c)+' USDT · 10초 조회':'마감봉 기준'
   const plans=[1,-1].map(d=>{
     const {zones,zone,setup}=(cisd?cisdGaps:findGaps)(bars,n,d)
@@ -337,17 +337,29 @@ function analyze(bars,n){
 }
 // Liquidity uses closed, time-aligned candles across instruments.
 const liquidityCache=new Map()
+// Keep the open candle outside every closed-bar strategy array.
+function marketRows(raw,now){
+  const rows=raw.map(r=>({openTime:+r[0],t:+r[6]+1,o:+r[1],h:+r[2],l:+r[3],c:+r[4],volume:+r[5],quote:+r[7],buy:r[9]==null?NaN:+r[9]}))
+  const closed=rows.filter(b=>b.t<=now),live=rows.at(-1)
+  if(live&&live.openTime<=now&&live.t>now&&live.l>0&&live.h>=Math.max(live.o,live.c)&&live.l<=Math.min(live.o,live.c))closed.live=live
+  return closed
+}
+function chartStart(bars){
+  return Math.max(0,bars.length+(bars.live?1:0)-Number($('range').value))
+}
 function liquidityBars(s,interval){
   const key=s+interval,old=liquidityCache.get(key)
   const step={'1h':3600000,'5m':300000,'4h':14400000,'15m':900000,'1m':60000}[interval]
-  if(old&&Date.now()<old.until)return old
+  const liveChart=s===coin&&$('minute').checked&&interval===($('model').value==='cycle'?'5m':'1m')
+  if(old&&(old.until===Infinity||Date.now()<old.until&&(!liveChart||Date.now()-old.loaded<9000)))return old
   const item={until:Infinity,rows:old?.rows}
   liquidityCache.set(key,item)
   fetch('https://data-api.binance.vision/api/v3/klines?symbol='+s+'USDT&interval='+interval+'&limit=300',{signal:AbortSignal.timeout(9000),cache:'no-store'})
   .then(r=>{if(!r.ok)throw Error();return r.json()})
   .then(raw=>{
-    const rows=raw.filter(r=>+r[6]<Date.now()).map(r=>({openTime:+r[0],buy:r[9]==null?NaN:+r[9],volume:+r[5],t:+r[6]+1,o:+r[1],h:+r[2],l:+r[3],c:+r[4]}))
+    const rows=marketRows(raw,Date.now())
     if(rows.length<30||rows.some(b=>!(b.l>0&&b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c))))throw Error()
+    item.loaded=Date.now()
     item.rows=rows
     item.until=Math.max(Date.now()+9000,rows.at(-1).t+step)
   }).catch(()=>{item.rows=null;item.error=true;item.until=Date.now()+10000})
@@ -862,6 +874,12 @@ function liquidityScreen(main,start){
   const c3=$('model').value==='c3'
   const two=c3&&one?aggregateClosed(one,2,60000):[]
   const execution=cycle?five:c3?(two.length>=20?two:null):one
+  if(c3&&one?.live&&two.length){
+    const openTime=two.at(-1).t,b=one.live
+    const group=one.filter(r=>r.openTime>=openTime).concat(b)
+    if(group[0].openTime===openTime&&b.openTime<openTime+120000)
+      two.live={...b,openTime,t:openTime+120000,o:group[0].o,h:extreme(group,-1),l:extreme(group,1),volume:group.reduce((v,r)=>v+r.volume,0)}
+  }
   const intervalLabel=cycle?'5분':c3?'2분':'1분'
   $('minute').nextSibling.nodeValue=' '+intervalLabel+' 진입 차트'
   const bars=$('minute').checked?execution:main
@@ -878,11 +896,11 @@ function liquidityScreen(main,start){
     $('chart').onpointermove=$('chart').onpointerleave=null
     return
   }
-  start=Math.max(0,bars.length-Number($('range').value))
+  start=chartStart(bars)
   const last=bars.at(-1),flips=inversions(bars),events=flips.filter(z=>z.flip>=start)
   const shifts=minuteShift(bars,n)
   const highs=qualified(bars,n,-1),lows=qualified(bars,n,1)
-  $('price').textContent=fmt(last.c)
+  $('price').textContent=fmt(bars.live?.c??last.c)
   const overlay={marks:[],events:events.slice(-5),shifts:shifts.filter(s=>s.i>=start).slice(-4),targets:[highs[0],lows[0]].filter(Boolean)}
   $('log').innerHTML=events.slice(-8).reverse().map(z=>'<tr><td>'+time(bars[z.flip].t)+'</td><td style="color:'+color(z.d)+'">'+side(z.d)+' IFVG</td><td>'+fmt(z.lo)+' – '+fmt(z.hi)+'</td><td>'+fmt(bars[z.flip].c)+'</td></tr>').join('')||'<tr><td colspan="4">표시 구간에 종가로 전환된 FVG가 없습니다.</td></tr>'
   if(!src.every(x=>x.rows))return draw(bars,[],null,start,null,overlay)
@@ -1088,6 +1106,7 @@ function chartBlocks(bars,start){
 function draw(bars,events,watch,start,gap,liq){
   const el=$('chart'),w=el.clientWidth,h=Math.max(320,Math.min(580,innerHeight*.5))
   const list=bars.slice(start),right=w-82
+  if(bars.live)list.push(bars.live)
   const blocks=$('ob').checked?chartBlocks(bars,start):[]
   const gutter=blocks.length&&$('flow').checked?(w<480?76:108):0
   const step=right/list.length
@@ -1179,9 +1198,11 @@ function draw(bars,events,watch,start,gap,liq){
       line(a,y(z.d>0?z.hi:z.lo),end,y(z.d>0?z.hi:z.lo),c,'4 3')
     }
     for(const t of liq.targets){
-      const c=t.v>last.c?'#ffbf6e':'#66c9ff'
+      const upper=t.v>bars.at(-1).c
+      const crossed=bars.live&&(upper?last.h>t.v:last.l<t.v)
+      const c=upper?'#ffbf6e':'#66c9ff'
       line(Math.max(0,x(t.j)),y(t.v),right,y(t.v),c,'6 3')
-      label(right-2,y(t.v)-5,(t.v>last.c?'BSL ':'SSL ')+fmt(t.v),c,'end')
+      label(right-2,y(t.v)-5,(upper?'BSL ':'SSL ')+fmt(t.v)+(crossed?' 잠정 돌파':''),c,'end')
     }
     for(const s of liq.shifts){
       const a=Math.max(0,x(s.k))
@@ -1286,9 +1307,9 @@ function draw(bars,events,watch,start,gap,liq){
   el.innerHTML=out+'</svg><div id="cross" hidden></div>'
   function show(b){
     const vol=$('volumeReadout')
-    vol.textContent='거래량 '+(volume(b)==null?'—':fmt(b.volume)+' '+coin)
+    vol.textContent=(b===bars.live?'진행봉 거래량 ':'거래량 ')+(volume(b)==null?'—':fmt(b.volume)+' '+coin)
     vol.setAttribute('fill',color(b.c>=b.o?1:-1))
-    const prev=bars[bars.indexOf(b)-1]?.c
+    const prev=b===bars.live?bars.at(-1).c:bars[bars.indexOf(b)-1]?.c
     const change=prev>0?100*(b.c-prev)/prev:null
     const rate=change==null?'—':(change>0?'+':'')+change.toFixed(2)+'%'
     const tone=change>0?'up':change<0?'down':''
@@ -1370,13 +1391,13 @@ function render(){
     $('chart').innerHTML='<p style="text-align:center;padding:15vh 0">'+(bars===null?'Binance 시세 조회 실패 · 10초 후 다시 시도합니다':'마감봉 조회 중…')+'</p>'
     return
   }
-  const last=bars.at(-1),start=Math.max(0,bars.length-Number($('range').value))
+  const last=bars.at(-1),start=chartStart(bars)
   if(liquidityMode)return liquidityScreen(bars,start)
   if(fvgMode)return fvgScreen(bars,start)
   const {trend,watch,events}=analyze(bars,Number($('depth').value))
   const visible=events.filter(e=>e.i>=start),sweeps=visible.filter(e=>e.type==='SWEEP')
   const hit=sweeps.at(-1)
-  $('price').textContent=fmt(last.c)
+  $('price').textContent=fmt(bars.live?.c??last.c)
   $('signal').textContent=hit?.i===bars.length-1?side(hit.d)+' 후보':watch?side(watch.d)+' 스윕 대기':'관망'
   $('signal').style.color=trend?color(trend):''
   draw(bars,visible,watch,start)
@@ -1391,21 +1412,18 @@ async function refresh(){
     try{
       const r=await fetch('https://data-api.binance.vision/api/v3/klines?symbol='+s+'USDT&interval='+tf+'&limit=300',{signal:AbortSignal.timeout(9000),cache:'no-store'})
       if(!r.ok)throw Error()
-      const raw=await r.json(),now=Date.now(),current=raw.at(-1)
-      const rows=raw.filter(r=>+r[6]<now).map(r=>({openTime:+r[0],buy:r[9]==null?NaN:+r[9],o:+r[1],h:+r[2],l:+r[3],c:+r[4],volume:+r[5],quote:+r[7],t:+r[6]+1}))
+      const raw=await r.json(),now=Date.now()
+      const rows=marketRows(raw,now)
       if(!rows.length||rows.some(b=>!(b.l>0&&b.l<=Math.min(b.o,b.c)&&b.h>=Math.max(b.o,b.c))))throw Error()
-      if(+current[6]>=now)rows.live={h:+current[2],l:+current[3],c:+current[4]}
       const day=Math.floor(now/86400000)*86400000
       rows.prev=await previousClose(s,rows,day).catch(()=>undefined)
       next[s]=rows
     }catch{next[s]=null}
   }))
   if(id!==version)return
-  const changed=coins.some(s=>data[s]?.at(-1).t!==next[s]?.at(-1).t||!!data[s]!==!!next[s]||data[s]===undefined)
   data=next
   $('status').textContent=coins.filter(s=>data[s]).length+'/5 · '+new Date().toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour12:false})+' KST · 10초 갱신'
-  if(changed||fvgMode||liquidityMode)render()
-  else renderCoins()
+  render()
 }
 $('coins').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key){coin=key;render()}}
 $('frames').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key&&key!==tf){tf=key;$('minute').checked=false;data={};render();refresh()}}
