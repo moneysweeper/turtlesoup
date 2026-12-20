@@ -993,6 +993,11 @@ function calculateOrderBlocks(rows, timestamp, settings = orderBlockSettings, on
 }
 
 
+function flowRows(z){
+  const buy={name:'매수',pct:z.pct,color:'#35d5aa'}
+  const sell={name:'매도',pct:100-z.pct,color:'#ff7489'}
+  return z.bullish?[buy,sell]:[sell,buy]
+}
 function flowPercent(bars,indices){
   let total=0,buy=0
   for(const i of indices){
@@ -1043,12 +1048,12 @@ function draw(bars,events,watch,start,gap,liq){
     const info=$('obInfo')
     info.hidden=false
     info.innerHTML=blocks.length?'OB · 점선은 무효화된 구간<br>':'표시 구간에 Order Block 없음'
-    if(gutter&&blocks.length)info.innerHTML='<span class="up">매수</span> / <span class="down">매도</span> · 돌파봉 포함 3봉 체결량 · 점선은 무효<br>'
+    if(gutter&&blocks.length)info.innerHTML='상승 OB는 매수 먼저 · 하락 OB는 매도 먼저 · 돌파봉 포함 3봉 체결량 · 점선은 무효<br>'
     for(const z of blocks){
       const left=Math.max(gutter,x(z.from)-step/2),end=Math.min(right,x(z.to)+step/2)
       const col=z.bullish?'#35d5aa':'#ff7489',name=z.bullish?'▲ OB':'▼ OB'
       const desc=name+' '+fmt(z.bottom)+' – '+fmt(z.top)+(z.breaker?' (무효)':'')
-      const flowText=!gutter?'':z.pct==null?' · 체결량 없음':' · 매수 '+z.pct+'% / 매도 '+(100-z.pct)+'% · '+Number(z.flowBars.reduce((sum,i)=>sum+bars[i].volume,0).toPrecision(4)).toLocaleString('en-US',{maximumFractionDigits:8})+' '+coin
+      const flowText=!gutter?'':z.pct==null?' · 체결량 없음':' · '+flowRows(z).map(r=>'<span style="color:'+r.color+'">'+r.name+' '+r.pct+'%</span>').join(' / ')+' · '+Number(z.flowBars.reduce((sum,i)=>sum+bars[i].volume,0).toPrecision(4)).toLocaleString('en-US',{maximumFractionDigits:8})+' '+coin
       info.innerHTML+='<span style="display:inline-block;color:'+col+';margin-right:12px">'+desc+flowText+'</span>'
       out+='<rect x="'+left+'" y="'+y(z.top)+'" width="'+(end-left)+'" height="'+Math.max(1,y(z.bottom)-y(z.top))+'" fill="'+col+'" fill-opacity="'+(z.breaker ? .05 : .17)+'" stroke="'+col+'" stroke-dasharray="'+(z.breaker?'4 4':'none')+'"><title>'+desc+'</title></rect>'
       label(left+2,y(z.top)-3,name,col,'start')
@@ -1147,7 +1152,8 @@ function draw(bars,events,watch,start,gap,liq){
       out+='<g class="ob-flow"><title>'+fmt(z.bottom)+' – '+fmt(z.top)+'</title>'
       out+='<rect x="0" y="'+(cy-14)+'" width="'+(gutter-6)+'" height="28" rx="4" fill="#101720"/>'
       if(z.pct==null)label(4,cy+4,'체결량 없음','#9ca6ba','start')
-      else for(const [pct,offset,color] of [[z.pct,-6,'#35d5aa'],[100-z.pct,6,'#ff7489']]){
+      else for(const [row,{pct,color}] of flowRows(z).entries()){
+        const offset=row===0?-6:6
         const width=gutter-45
         out+='<rect x="3" y="'+(cy+offset-3)+'" width="'+width+'" height="6" rx="2" fill="#293241"/>'
         out+='<rect x="3" y="'+(cy+offset-3)+'" width="'+(width*pct/100)+'" height="6" rx="2" fill="'+color+'"/>'
