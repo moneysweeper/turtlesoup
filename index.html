@@ -34,14 +34,14 @@ h2,h3{margin:0}h2{font-size:19px}#price{font-size:22px}#chart{position:relative;
 </style>
 <header><b><strong>◈</strong> CHOCH SWEEP</b><small>Binance · 현물</small><span class="right" id="status"></span><button id="reload">↻ 새로고침</button></header>
 <div id="tabs"><button aria-pressed="true">CHOCH SWEEP</button><button aria-pressed="false">FVG</button><button aria-pressed="false">Liquidity</button></div><div id="coins"></div>
-<nav><div id="frames"></div><select id="method" aria-label="FVG 전환 방식" hidden><option>CISD</option><option>MSS</option></select><select id="bias" aria-label="FVG 방향" hidden><option value="1">롱</option><option value="-1">숏</option></select><label class="right">스윙 좌우 <select id="depth"><option value="2">2봉</option><option value="3" selected>3봉</option><option value="5">5봉</option></select></label><label>표시 <select id="range"><option>40</option><option selected>80</option><option>120</option></select>봉</label></nav>
+<nav><div id="frames"></div><select id="method" aria-label="FVG 전환 방식" hidden><option>CISD</option><option>MSS</option></select><select id="bias" aria-label="FVG 방향" hidden><option value="1">롱</option><option value="-1">숏</option></select><label class="right">스윙 좌우 <select id="depth"><option value="2">2봉</option><option value="3" selected>3봉</option><option value="5">5봉</option></select></label><label>표시 <select id="range"><option>40</option><option selected>80</option><option>120</option></select>봉</label><label style="white-space:nowrap"><input type="checkbox" id="ob"> Order Block</label></nav>
 <section class="chart-panel">
 <div class="quote"><h2 id="symbol"></h2><b id="price"></b></div>
 <div class="quote"><small role="timer">봉 마감까지 <b id="remaining" style="color:#42cfb5;font-variant-numeric:tabular-nums"></b></small><b id="signal"></b></div>
 <div id="ohlc"></div>
 <div id="legend"><div class="row"><b>CHoCH Sweep</b><small>━ 구조 전환 · BOS 추세 지속 · ┄ SWEEP 유동성 회수</small></div></div>
 <div id="liqtools" hidden><label>SMT 비교 <select id="peer"></select></label>　<label><input type="checkbox" id="minute"> 1분 진입 차트</label>　<label>분석 방식 <select id="model"><option value="video">일봉 SMT + PSP</option><option value="cycle">90분 SMT + 5분 CISD</option><option value="route">4시간 FVG + 1시간 스윕</option><option value="inside">인사이드 바 + FVG SMT</option><option value="c3">90분 C3 + 2분 CISD</option><option value="reverse">4시간 POI + 반대편 SMT</option><option value="classic">기존 4시간</option></select></label> <label hidden><input type="checkbox" id="strictSMT" checked> 2단계 SMT 필수</label></div>
-<div id="chart"></div>
+<div id="chart"></div><small id="obInfo" hidden></small>
 </section>
 <section class="history"><div class="row"><h3>CHoCH + Liquidity Sweep</h3><small id="window"></small></div>
 <div id="metrics"></div>
@@ -329,7 +329,7 @@ function liquidityBars(s,interval){
   fetch('https://data-api.binance.vision/api/v3/klines?symbol='+s+'USDT&interval='+interval+'&limit=300',{signal:AbortSignal.timeout(9000),cache:'no-store'})
   .then(r=>{if(!r.ok)throw Error();return r.json()})
   .then(raw=>{
-    const rows=raw.filter(r=>+r[6]<Date.now()).map(r=>({t:+r[6]+1,o:+r[1],h:+r[2],l:+r[3],c:+r[4]}))
+    const rows=raw.filter(r=>+r[6]<Date.now()).map(r=>({openTime:+r[0],volume:+r[5],t:+r[6]+1,o:+r[1],h:+r[2],l:+r[3],c:+r[4]}))
     if(rows.length<30||rows.some(b=>!(b.l>0&&b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c))))throw Error()
     item.rows=rows
     item.until=Math.max(Date.now()+9000,rows.at(-1).t+step)
@@ -692,7 +692,7 @@ function aggregateClosed(rows,count,step){
     if(rows[i].t%(count*step))continue
     const group=rows.slice(i-count+1,i+1)
     if(group.some((r,k)=>r.t!==rows[i].t-(count-1-k)*step))continue
-    out.push({t:rows[i].t,o:group[0].o,c:rows[i].c,h:extreme(group,-1),l:extreme(group,1)})
+    out.push({openTime:group[0].openTime,volume:group.reduce((v,b)=>v+b.volume,0),t:rows[i].t,o:group[0].o,c:rows[i].c,h:extreme(group,-1),l:extreme(group,1)})
   }
   return out
 }
@@ -866,10 +866,143 @@ function liquidityScreen(main,start){
     '<br><b>확인 시각 KST</b> · 4H SMT '+(a?.t?time(a.t):'—')+' / 15m SMT '+(b?.t?time(b.t):'—')+' / 1m CISD '+(s?time(s.t):'—')
 }
 
+// moneysweeper/CRT dist/order-block.js (calculation only)
+/*
+ * Adapted from Volumized Order Blocks | Flux Charts, © fluxchart.
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. A copy is available at https://mozilla.org/MPL/2.0/.
+ */
+
+const orderBlockSettings = {
+  swingLength:10, zoneCount:'Low', obEndMethod:'Wick', showInvalidated:true,
+  volumetricInfo:true, combine:true, maxATRMult:3.5,
+  bullColor:'#089981', bearColor:'#f23646', textColor:'#ffffff80'
+}
+const extendedOrderBlockSettings = {...orderBlockSettings}
+function mergeOrderBlocks(zones, lastTime) {
+  const end = zone => zone.breakTime ?? lastTime
+  const area = zone => (end(zone)-zone.start)*Math.abs(zone.top-zone.bottom)
+  let combinations
+  do {
+    combinations = 0
+    const outerLength = zones.length
+    for (let i=0;i<outerLength;i++) {
+      const first = zones[i]
+      const innerLength = zones.length
+      for (let j=0;j<innerLength;j++) {
+        const second = zones[j]
+        if (i === j || first.disabled || second.disabled || first.bullish !== second.bullish) continue
+        const intersection = Math.max(0,Math.min(end(first),end(second))-Math.max(first.start,second.start))*Math.max(0,Math.min(first.top,second.top)-Math.max(first.bottom,second.bottom))
+        const union = area(first)+area(second)-intersection
+        if (!(intersection/union*100 > 0)) continue
+        first.disabled = second.disabled = true
+        zones.unshift({
+          bullish:first.bullish,start:Math.min(first.start,second.start),
+          top:Math.max(first.top,second.top),bottom:Math.min(first.bottom,second.bottom),
+          topVolume:first.topVolume+second.topVolume,bottomVolume:first.bottomVolume+second.bottomVolume,
+          obVolume:first.obVolume+second.obVolume,bbVolume:(first.bbVolume ?? 0)+(second.bbVolume ?? 0),
+          breaker:first.breaker || second.breaker,
+          breakTime:Math.max(first.breakTime ?? 0,second.breakTime ?? 0) || null,
+          combined:true,disabled:false,renderTime:lastTime
+        })
+        combinations++
+      }
+    }
+  } while (combinations > 0)
+  return zones.filter(zone => !zone.disabled)
+}
+
+function calculateOrderBlocks(rows, timestamp, settings = orderBlockSettings, onCreate = null) {
+  const {swingLength} = settings
+  const bullish = []
+  const bearish = []
+  let swingType = 0
+  let swingHigh
+  let swingLow
+  let atr = NaN
+  let trSum = 0
+  const startIndex = Math.max(swingLength, rows.length-1750)
+  let lastTime = 0
+
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index]
+    if (row.closeTime >= timestamp) break
+    lastTime = row.time+1
+    const prior = rows[index-1]
+    const trueRange = prior
+      ? Math.max(row.high-row.low,Math.abs(row.high-prior.close),Math.abs(row.low-prior.close))
+      : row.high-row.low
+    trSum += trueRange
+    if (index === 9) atr = trSum/10
+    else if (index > 9) atr = (atr*9+trueRange)/10
+    if (index < startIndex) continue
+
+    const candidateIndex = index-swingLength
+    const candidate = rows[candidateIndex]
+    const recent = rows.slice(candidateIndex+1,index+1)
+    const nextType = recent.every(bar => candidate.high > bar.high) ? 0
+      : recent.every(bar => candidate.low < bar.low) ? 1 : swingType
+    if (nextType !== swingType) {
+      if (nextType === 0) swingHigh = {index:candidateIndex, price:candidate.high}
+      else swingLow = {index:candidateIndex, price:candidate.low}
+      swingType = nextType
+    }
+
+    for (const [isBull, zones, swing] of [[true,bullish,swingHigh],[false,bearish,swingLow]]) {
+      for (let i = zones.length-1; i >= 0; i--) {
+        const zone = zones[i]
+        if (zone.breakTime === null) {
+          const low = settings.obEndMethod === 'Close' ? Math.min(row.open,row.close) : row.low
+          const high = settings.obEndMethod === 'Close' ? Math.max(row.open,row.close) : row.high
+          if (isBull ? low < zone.bottom : high > zone.top) {
+            zone.breakTime = row.time
+            zone.breaker = true
+            zone.bbVolume = row.volume
+          }
+        } else if (isBull ? row.high > zone.top : row.low < zone.bottom) {
+          zones.splice(i,1)
+        }
+      }
+      if (!swing || swing.crossed || !(isBull ? row.close > swing.price : row.close < swing.price)) continue
+      swing.crossed = true
+      let anchor = prior
+      for (let i = index-2; i > swing.index; i--) {
+        const bar = rows[i]
+        if (isBull ? bar.low <= anchor.low : bar.high >= anchor.high) anchor = bar
+      }
+      if (!(Math.abs(anchor.high-anchor.low) <= atr*settings.maxATRMult)) continue
+      const breakoutVolume = row.volume+prior.volume
+      const earlierVolume = rows[index-2].volume
+      zones.unshift({
+        bullish:isBull, start:anchor.time, top:anchor.high, bottom:anchor.low, breakTime:null,
+        formedAt:row.time,confirmedAt:row.closeTime+1,
+        breaker:false,bbVolume:0,obVolume:breakoutVolume+earlierVolume,disabled:false,
+        topVolume:isBull ? breakoutVolume : earlierVolume,
+        bottomVolume:isBull ? earlierVolume : breakoutVolume
+      })
+      if (onCreate) onCreate({...zones[0]})
+      if (zones.length > 30) zones.pop()
+    }
+  }
+  const count = {One:1,Low:3,Medium:5,High:10}[settings.zoneCount] ?? 3
+  let zones = [...bearish.slice(0,count).reverse(),...bullish.slice(0,count).reverse()]
+    .map(zone => ({...zone,renderTime:lastTime}))
+  if (settings.combine) zones = mergeOrderBlocks(zones,lastTime)
+  return zones.filter(zone => settings.showInvalidated || !zone.breaker)
+}
+
+
+function chartBlocks(bars,start){
+  const rows=bars.map(b=>({time:b.openTime,closeTime:b.t-1,open:b.o,high:b.h,low:b.l,close:b.c,volume:b.volume}))
+  return calculateOrderBlocks(rows,Date.now()).filter(z=>!z.breaker||z.breakTime>=rows[start].time)
+    .map(z=>({...z,from:rows.findIndex(b=>b.time===z.start),to:z.breaker?rows.findIndex(b=>b.time===z.breakTime):rows.length-1}))
+}
 function draw(bars,events,watch,start,gap,liq){
   const el=$('chart'),w=el.clientWidth,h=Math.max(320,Math.min(580,innerHeight*.5))
   const list=bars.slice(start),right=w-82,step=right/list.length
+  const blocks=$('ob').checked?chartBlocks(bars,start):[]
   const levels=events.map(e=>e.v)
+  for(const z of blocks)levels.push(z.bottom,z.top)
   if(watch)levels.push(watch.v)
   if(gap)for(const z of gap.shown)levels.push(z.lo,z.hi)
   if(gap?.active?.cisd||gap?.setup?.cisd)levels.push((gap.active||gap.setup).high.v*gap.d)
@@ -892,6 +1025,19 @@ function draw(bars,events,watch,start,gap,liq){
   for(let i=start+Math.ceil(34/step);i<bars.length-30/step;i+=Math.ceil(92/step)){
     line(x(i),10,x(i),h-27,'#191d24')
     label(x(i),h-6,time(bars[i].t).slice(['1d','1w','4h'].includes(tf)?0:6,['1d','1w','4h'].includes(tf)?5:11),'#929caf')
+  }
+  if($('ob').checked){
+    const info=$('obInfo')
+    info.hidden=false
+    info.innerHTML=blocks.length?'OB · 점선은 무효화된 구간<br>':'표시 구간에 Order Block 없음'
+    for(const z of blocks){
+      const left=Math.max(0,x(z.from)-step/2),end=Math.min(right,x(z.to)+step/2)
+      const col=z.bullish?'#35d5aa':'#ff7489',name=z.bullish?'▲ OB':'▼ OB'
+      const desc=name+' '+fmt(z.bottom)+' – '+fmt(z.top)+(z.breaker?' (무효)':'')
+      info.innerHTML+='<span style="display:inline-block;color:'+col+';margin-right:12px">'+desc+'</span>'
+      out+='<rect x="'+left+'" y="'+y(z.top)+'" width="'+(end-left)+'" height="'+Math.max(1,y(z.bottom)-y(z.top))+'" fill="'+col+'" fill-opacity="'+(z.breaker ? .05 : .17)+'" stroke="'+col+'" stroke-dasharray="'+(z.breaker?'4 4':'none')+'"><title>'+desc+'</title></rect>'
+      label(left+2,y(z.top)-3,name,col,'start')
+    }
   }
   if(gap){
     const {shown,active,d,setup}=gap,c=color(d)
@@ -1036,7 +1182,8 @@ function renderCoins(){
     return '<button data-key="'+s+'" aria-pressed="'+(coin===s)+'">'+s+'<span>'+(price>0?fmt(price):rows===null?'오류':'…')+'</span><small class="'+tone+'" title="전일 종가 대비 · KST 오전 9시 기준">'+label+'</small></button>'
   }).join('')
 }
-function render(){ 
+function render(){
+  $('obInfo').hidden=true 
   renderCoins()
   $('frames').innerHTML=Object.entries(frames).map(([k,v])=>'<button data-key="'+k+'" aria-pressed="'+(tf===k)+'">'+v+'</button>').join('')
   showSymbol(tf)
@@ -1076,7 +1223,7 @@ async function refresh(){
       const r=await fetch('https://data-api.binance.vision/api/v3/klines?symbol='+s+'USDT&interval='+tf+'&limit=300',{signal:AbortSignal.timeout(9000),cache:'no-store'})
       if(!r.ok)throw Error()
       const raw=await r.json(),now=Date.now(),current=raw.at(-1)
-      const rows=raw.filter(r=>+r[6]<now).map(r=>({o:+r[1],h:+r[2],l:+r[3],c:+r[4],volume:+r[5],quote:+r[7],t:+r[6]+1}))
+      const rows=raw.filter(r=>+r[6]<now).map(r=>({openTime:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],volume:+r[5],quote:+r[7],t:+r[6]+1}))
       if(!rows.length||rows.some(b=>!(b.l>0&&b.l<=Math.min(b.o,b.c)&&b.h>=Math.max(b.o,b.c))))throw Error()
       if(+current[6]>=now)rows.live={h:+current[2],l:+current[3],c:+current[4]}
       const day=Math.floor(now/86400000)*86400000
@@ -1094,7 +1241,7 @@ async function refresh(){
 $('coins').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key){coin=key;render()}}
 $('frames').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key&&key!==tf){tf=key;$('minute').checked=false;data={};render();refresh()}}
 $('model').onchange=()=>{$('strictSMT').parentElement.hidden=$('model').value!=='classic';render()}
-$('strictSMT').onchange=$('minute').onchange=$('peer').onchange=$('method').onchange=$('bias').onchange=$('depth').onchange=$('range').onchange=render
+$('ob').onchange=$('strictSMT').onchange=$('minute').onchange=$('peer').onchange=$('method').onchange=$('bias').onchange=$('depth').onchange=$('range').onchange=render
 let layoutWidth=document.documentElement.clientWidth
 window.onresize=()=>{
   const width=document.documentElement.clientWidth
@@ -1104,7 +1251,7 @@ window.onresize=()=>{
 }
 $('reload').onclick=refresh
 const settingsKey='turtlesoup.menus.v1'
-const controls=['depth','range','method','bias','peer','model','minute','strictSMT']
+const controls=['depth','range','method','bias','peer','model','minute','strictSMT','ob']
 function saveMenus(){
   const saved={coin,tf,tab:liquidityMode?'liquidity':fvgMode?'fvg':'choch'}
   for(const id of controls){
