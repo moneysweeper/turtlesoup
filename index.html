@@ -1019,17 +1019,15 @@ function draw(bars,events,watch,start,gap,liq){
   const list=bars.slice(start),right=w-82
   const blocks=$('ob').checked?chartBlocks(bars,start):[]
   const gutter=blocks.length&&$('flow').checked?(w<480?76:108):0
-  const inset=liq?0:gutter
-  const step=(right-inset)/list.length
+  const step=right/list.length
   const levels=events.map(e=>e.v)
-  if(!liq)for(const z of blocks)levels.push(z.bottom,z.top)
   if(watch)levels.push(watch.v)
   if(gap)for(const z of gap.shown)levels.push(z.lo,z.hi)
   if(gap?.active?.cisd||gap?.setup?.cisd)levels.push((gap.active||gap.setup).high.v*gap.d)
   if(liq)levels.push(...liq.targets.map(t=>t.v),...liq.events.flatMap(z=>[z.lo,z.hi]))
   const hi=Math.max(...list.map(b=>b.h),...levels),lo=Math.min(...list.map(b=>b.l),...levels)
   const visibleBlocks=blocks.filter(z=>z.top>=lo&&z.bottom<=hi)
-  const x=i=>inset+(i-start+.5)*step,y=v=>40+(hi-v)/(hi-lo||1)*(h-108)
+  const x=i=>(i-start+.5)*step,y=v=>40+(hi-v)/(hi-lo||1)*(h-108)
   let out='<svg height="'+h+'" role="img" aria-label="가격 및 전략 신호 차트">'
   function line(a,b,c,d,col,dash=''){
     out+='<path d="M'+a+' '+b+' L'+c+' '+d+'" stroke="'+col+'" stroke-dasharray="'+dash+'"/>'
@@ -1053,7 +1051,7 @@ function draw(bars,events,watch,start,gap,liq){
     info.innerHTML=blocks.length?'OB · 점선은 무효화된 구간<br>':'표시 구간에 Order Block 없음'
     if(gutter&&blocks.length)info.innerHTML='상승 OB는 매수 먼저 · 하락 OB는 매도 먼저 · 돌파봉 포함 3봉 체결량 · 점선은 무효<br>'
     for(const z of blocks){
-      const left=Math.max(inset,x(z.from)-step/2),end=Math.min(right,x(z.to)+step/2)
+      const left=Math.max(0,x(z.from)-step/2),end=Math.min(right,x(z.to)+step/2)
       const col=z.bullish?'#35d5aa':'#ff7489',name=z.bullish?'▲ OB':'▼ OB'
       const desc=name+' '+fmt(z.bottom)+' – '+fmt(z.top)+(z.breaker?' (무효)':'')
       const flowText=!gutter?'':z.pct==null?' · 체결량 없음':' · '+flowRows(z).map(r=>'<span style="color:'+r.color+'">'+r.name+' '+r.pct+'%</span>').join(' / ')+' · '+Number(z.flowBars.reduce((sum,i)=>sum+bars[i].volume,0).toPrecision(4)).toLocaleString('en-US',{maximumFractionDigits:8})+' '+coin
@@ -1154,7 +1152,7 @@ function draw(bars,events,watch,start,gap,liq){
       const col=z.bullish?'#35d5aa':'#ff7489'
       line(gutter-6,cy,gutter,mid,col)
       line(gutter,mid,edge,mid,col,'2 4')
-      out+='<g class="ob-flow" opacity="'+(liq?0.85:1)+'"><title>'+fmt(z.bottom)+' – '+fmt(z.top)+'</title>'
+      out+='<g class="ob-flow" opacity="0.85"><title>'+fmt(z.bottom)+' – '+fmt(z.top)+'</title>'
       out+='<rect x="0" y="'+(cy-14)+'" width="'+(gutter-6)+'" height="28" rx="4" fill="#101720"/>'
       if(z.pct==null)label(4,cy+4,'체결량 없음','#9ca6ba','start')
       else for(const [row,{pct,color}] of flowRows(z).entries()){
@@ -1180,7 +1178,7 @@ function draw(bars,events,watch,start,gap,liq){
     $('ohlc').title=time(b.t)+' KST'
   }
   el.onpointermove=e=>{
-    const k=Math.max(0,Math.min(list.length-1,Math.floor((e.clientX-el.getBoundingClientRect().left-inset)/step)))
+    const k=Math.max(0,Math.min(list.length-1,Math.floor((e.clientX-el.getBoundingClientRect().left)/step)))
     $('cross').hidden=false
     $('cross').style.left=x(start+k)+'px'
     show(list[k])
