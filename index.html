@@ -31,6 +31,7 @@ h2,h3{margin:0}h2{font-size:19px}#price{font-size:22px}#chart{position:relative;
 #context b{font-size:14px}
 #summary{font-size:13px;line-height:2;color:#b5c3d5;padding:12px;background:#17202c;margin-bottom:12px;border-radius:8px}
 #summary b{color:#eaf0ff}#liqtools{margin:8px 0}
+.ob-flow:hover{opacity:.15}
 </style>
 <header><b><strong>◈</strong> CHOCH SWEEP</b><small>Binance · 현물</small><span class="right" id="status"></span><button id="reload">↻ 새로고침</button></header>
 <div id="tabs"><button aria-pressed="true">CHOCH SWEEP</button><button aria-pressed="false">FVG</button><button aria-pressed="false">Liquidity</button></div><div id="coins"></div>
@@ -1018,15 +1019,17 @@ function draw(bars,events,watch,start,gap,liq){
   const list=bars.slice(start),right=w-82
   const blocks=$('ob').checked?chartBlocks(bars,start):[]
   const gutter=blocks.length&&$('flow').checked?(w<480?76:108):0
-  const step=(right-gutter)/list.length
+  const inset=liq?0:gutter
+  const step=(right-inset)/list.length
   const levels=events.map(e=>e.v)
-  for(const z of blocks)levels.push(z.bottom,z.top)
+  if(!liq)for(const z of blocks)levels.push(z.bottom,z.top)
   if(watch)levels.push(watch.v)
   if(gap)for(const z of gap.shown)levels.push(z.lo,z.hi)
   if(gap?.active?.cisd||gap?.setup?.cisd)levels.push((gap.active||gap.setup).high.v*gap.d)
   if(liq)levels.push(...liq.targets.map(t=>t.v),...liq.events.flatMap(z=>[z.lo,z.hi]))
   const hi=Math.max(...list.map(b=>b.h),...levels),lo=Math.min(...list.map(b=>b.l),...levels)
-  const x=i=>gutter+(i-start+.5)*step,y=v=>40+(hi-v)/(hi-lo||1)*(h-108)
+  const visibleBlocks=blocks.filter(z=>z.top>=lo&&z.bottom<=hi)
+  const x=i=>inset+(i-start+.5)*step,y=v=>40+(hi-v)/(hi-lo||1)*(h-108)
   let out='<svg height="'+h+'" role="img" aria-label="가격 및 전략 신호 차트">'
   function line(a,b,c,d,col,dash=''){
     out+='<path d="M'+a+' '+b+' L'+c+' '+d+'" stroke="'+col+'" stroke-dasharray="'+dash+'"/>'
@@ -1050,13 +1053,15 @@ function draw(bars,events,watch,start,gap,liq){
     info.innerHTML=blocks.length?'OB · 점선은 무효화된 구간<br>':'표시 구간에 Order Block 없음'
     if(gutter&&blocks.length)info.innerHTML='상승 OB는 매수 먼저 · 하락 OB는 매도 먼저 · 돌파봉 포함 3봉 체결량 · 점선은 무효<br>'
     for(const z of blocks){
-      const left=Math.max(gutter,x(z.from)-step/2),end=Math.min(right,x(z.to)+step/2)
+      const left=Math.max(inset,x(z.from)-step/2),end=Math.min(right,x(z.to)+step/2)
       const col=z.bullish?'#35d5aa':'#ff7489',name=z.bullish?'▲ OB':'▼ OB'
       const desc=name+' '+fmt(z.bottom)+' – '+fmt(z.top)+(z.breaker?' (무효)':'')
       const flowText=!gutter?'':z.pct==null?' · 체결량 없음':' · '+flowRows(z).map(r=>'<span style="color:'+r.color+'">'+r.name+' '+r.pct+'%</span>').join(' / ')+' · '+Number(z.flowBars.reduce((sum,i)=>sum+bars[i].volume,0).toPrecision(4)).toLocaleString('en-US',{maximumFractionDigits:8})+' '+coin
-      info.innerHTML+='<span style="display:inline-block;color:'+col+';margin-right:12px">'+desc+flowText+'</span>'
-      out+='<rect x="'+left+'" y="'+y(z.top)+'" width="'+(end-left)+'" height="'+Math.max(1,y(z.bottom)-y(z.top))+'" fill="'+col+'" fill-opacity="'+(z.breaker ? .05 : .17)+'" stroke="'+col+'" stroke-dasharray="'+(z.breaker?'4 4':'none')+'"><title>'+desc+'</title></rect>'
-      label(left+2,y(z.top)-3,name,col,'start')
+      info.innerHTML+='<span style="display:inline-block;color:'+col+';margin-right:12px">'+desc+flowText+(visibleBlocks.includes(z)?'':' · 차트 범위 밖')+'</span>'
+      if(!visibleBlocks.includes(z))continue
+      const topY=y(Math.min(hi,z.top)),bottomY=y(Math.max(lo,z.bottom))
+      out+='<rect x="'+left+'" y="'+topY+'" width="'+(end-left)+'" height="'+Math.max(1,bottomY-topY)+'" fill="'+col+'" fill-opacity="'+(z.breaker ? .05 : .17)+'" stroke="'+col+'" stroke-dasharray="'+(z.breaker?'4 4':'none')+'"><title>'+desc+'</title></rect>'
+      label(left+2,topY-3,name,col,'start')
     }
   }
   if(gap){
@@ -1139,17 +1144,17 @@ function draw(bars,events,watch,start,gap,liq){
   label(w-2,y(last.c)+4,fmt(last.c),c,'end')
   if(gutter){
     // Keep profiles in price order with enough room for both rows.
-    const ordered=blocks.slice().sort((a,b)=>(b.top+b.bottom)-(a.top+a.bottom))
+    const ordered=visibleBlocks.slice().sort((a,b)=>(b.top+b.bottom)-(a.top+a.bottom))
     let prev=-16
     ordered.forEach((z,i)=>{
-      const mid=y((z.top+z.bottom)/2)
+      const mid=y((Math.min(hi,z.top)+Math.max(lo,z.bottom))/2)
       const cy=Math.min(h-40-31*(ordered.length-i-1),Math.max(prev+31,mid))
       prev=cy
       const edge=Math.max(gutter,x(z.from)-step/2)
       const col=z.bullish?'#35d5aa':'#ff7489'
       line(gutter-6,cy,gutter,mid,col)
       line(gutter,mid,edge,mid,col,'2 4')
-      out+='<g class="ob-flow"><title>'+fmt(z.bottom)+' – '+fmt(z.top)+'</title>'
+      out+='<g class="ob-flow" opacity="'+(liq?0.85:1)+'"><title>'+fmt(z.bottom)+' – '+fmt(z.top)+'</title>'
       out+='<rect x="0" y="'+(cy-14)+'" width="'+(gutter-6)+'" height="28" rx="4" fill="#101720"/>'
       if(z.pct==null)label(4,cy+4,'체결량 없음','#9ca6ba','start')
       else for(const [row,{pct,color}] of flowRows(z).entries()){
@@ -1175,7 +1180,7 @@ function draw(bars,events,watch,start,gap,liq){
     $('ohlc').title=time(b.t)+' KST'
   }
   el.onpointermove=e=>{
-    const k=Math.max(0,Math.min(list.length-1,Math.floor((e.clientX-el.getBoundingClientRect().left-gutter)/step)))
+    const k=Math.max(0,Math.min(list.length-1,Math.floor((e.clientX-el.getBoundingClientRect().left-inset)/step)))
     $('cross').hidden=false
     $('cross').style.left=x(start+k)+'px'
     show(list[k])
