@@ -35,7 +35,7 @@ h2,h3{margin:0}h2{font-size:19px}#price{font-size:22px}#chart{position:relative;
 </style>
 <header><b><strong>◈</strong> CHOCH SWEEP</b><small>Binance · 현물</small><span class="right" id="status"></span><button id="reload">↻ 새로고침</button></header>
 <div id="tabs"><button aria-pressed="true">CHOCH SWEEP</button><button aria-pressed="false">FVG</button><button aria-pressed="false">Liquidity</button></div><div id="coins"></div>
-<nav><div id="frames"></div><select id="method" aria-label="FVG 전환 방식" hidden><option>CISD</option><option>MSS</option></select><select id="bias" aria-label="FVG 방향" hidden><option value="1">롱</option><option value="-1">숏</option></select><label class="right">스윙 좌우 <select id="depth"><option value="2">2봉</option><option value="3" selected>3봉</option><option value="5">5봉</option></select></label><label>표시 <select id="range"><option>40</option><option selected>80</option><option>120</option></select>봉</label><label style="white-space:nowrap"><input type="checkbox" id="ob"> Order Block</label><input type="checkbox" id="flow" checked hidden></nav>
+<nav><div id="frames"></div><select id="method" aria-label="FVG 전환 방식" hidden><option>CISD</option><option>MSS</option></select><label class="right">스윙 좌우 <select id="depth"><option value="2">2봉</option><option value="3" selected>3봉</option><option value="5">5봉</option></select></label><label>표시 <select id="range"><option>40</option><option selected>80</option><option>120</option></select>봉</label><label style="white-space:nowrap"><input type="checkbox" id="ob"> Order Block</label><input type="checkbox" id="flow" checked hidden></nav>
 <section class="chart-panel">
 <div class="quote"><h2 id="symbol"></h2><b id="price"></b></div>
 <div class="quote"><small role="timer">봉 마감까지 <b id="remaining" style="color:#42cfb5;font-variant-numeric:tabular-nums"></b></small><b id="signal"></b></div>
@@ -69,7 +69,7 @@ $('tabs').onclick=e=>{
   fvgMode=e.target===$('tabs').children[1]
   liquidityMode=e.target===$('tabs').children[2]
   $('liqtools').hidden=$('summary').hidden=!liquidityMode
-  $('method').hidden=$('bias').hidden=!fvgMode
+  $('method').hidden=!fvgMode
   for(const btn of $('tabs').children)btn.setAttribute('aria-pressed',btn===e.target)
   document.querySelector('header b').innerHTML='<strong>◈</strong> '+e.target.textContent
   document.title=e.target.textContent
@@ -85,7 +85,7 @@ $('tabs').onclick=e=>{
   }
   if(fvgMode){
     document.querySelector('h3').textContent='FVG · 첫 되돌림 이력 (KST)'
-    $('legend').innerHTML='<small><span class="up">■ 상승 FVG</span>　<span class="down">■ 하락 FVG</span>　점선 50% · 흐린 영역은 전부 채워짐 · ▲▼ 선택한 전환 확인 후 첫 접촉</small>'
+    $('legend').innerHTML='<small><span class="up">■ 상승 FVG</span>　<span class="down">■ 하락 FVG</span>　점선 50% · 흐린 영역은 전부 채워짐 · ▲ 롱 · ▼ 숏 첫 접촉</small>'
     document.querySelector('thead').innerHTML='<tr><th>형성 마감</th><th>FVG 범위</th><th>접촉 기준가</th><th>첫 접촉 봉 마감 / 상태</th></tr>'
     $('rules').innerHTML='<details open><summary>언제 진입 후보가 되나요?</summary><p>최신 UTC 마감 일봉이 직전 일봉의 고가와 저가를 모두 넘긴 날에만 다음 날 방향을 평가합니다. 몸통 35% 이하, 꼬리 50% 이상, 종가가 상단 또는 하단 35%에 있고 그 방향에 미접촉 FVG가 있으면 해당 방향을 지지합니다. 기존 FVG에 처음 닿고 되돌아 마감하며 반등·반락 방향에 미돌파 스윙이 남은 경우도 반영합니다. 서로 충돌하면 중립입니다. 수치는 구현 가정입니다.</p><p>목표는 마감 일봉 최대 300개에서 가장 가까운 미접촉 FVG 경계와 좌우 2봉 스윙입니다. 오늘 진행 중인 움직임은 일봉 판정에 포함하지 않습니다. 일봉 방향은 현재 상태에만 적용하며 과거 화살표는 선택 시간봉의 첫 접촉 기록입니다. 차트는 양방향 3봉 갭을 표시하며 일반 FVG만으로 진입하지 않습니다.</p><p>CISD 방식은 스윕봉 또는 바로 앞에서 끝난 연속 음봉의 첫 시가 위로 종가가 마감해야 롱 전환입니다. 숏은 연속 양봉의 첫 시가 아래로 마감해야 합니다. 꼬리만 닿거나 같은 가격이면 대기합니다. 스윕 이후 전환 움직임에서 형성된 미접촉 3봉 갭을 사용하며 전환과 갭이 모두 확정된 다음 봉부터 첫 되돌림을 봅니다. 전환 후 반대색 봉으로 움직임이 끝날 때까지 갭이 없으면 대기를 종료합니다. 손절 경계는 스윕 극값, 목표 예시는 대기 시작 당시 미돌파 반대 스윙입니다.</p><p>MSS 방식의 롱 예시는 전저점을 밑돌고 회복한 뒤 강한 양봉이 직전 스윙 고점 위에서 마감하는 순서입니다. 돌파봉 전 봉의 고가보다 다음 봉 저가가 높으면 그 사이가 FVG입니다. 세 번째 봉 마감 이후 처음 상단까지 되돌아올 때를 후보로 봅니다. 숏은 방향을 뒤집은 응용입니다.</p><p>MSS 구현 기준은 스윕봉 종가 회복, 돌파봉 몸통이 직전 최대 20봉 평균 초과입니다. 같은 방향의 새 구간이 기존 대기 구간을 대체합니다. 첫 접촉 봉이 반대쪽 경계 너머에서 마감하면 무효입니다. 진행봉은 고저 범위로 잠정 감지하며 이력은 접촉 봉의 마감 시각입니다. 기준가는 체결을 보장하지 않습니다.</p></details>'
   }
@@ -132,7 +132,7 @@ function dailyContext(days){
   return {both,bias,wick,pos,targets}
 }
 const dailyCache=new Map()
-function showDaily(d){
+function showDaily(){
   const box=$('context'),key=coin+'-'+Math.floor(Date.now()/86400000)
   let item=dailyCache.get(key)
   if(!item||item.retry<=Date.now()){
@@ -244,44 +244,49 @@ function findGaps(bars,n,d){
   return {zones,zone,setup}
 }
 function fvgScreen(bars,start){
-  const d=+$('bias').value,n=+$('depth').value
+  const n=+$('depth').value,bias=showDaily()
   const cisd=$('method').value==='CISD'
-  const {zones,zone,setup}=(cisd?cisdGaps:findGaps)(bars,n,d)
-  document.querySelector('h3').textContent=$('method').value+' + FVG · 첫 되돌림 이력 (KST)'
-  const last=bars.at(-1),recent=zones.at(-1),live=bars.live
-  const touched=zone&&live&&(d>0?live.l<=zone.hi:live.h>=zone.lo)
-  const through=touched&&(d>0?live.c<zone.lo:live.c>zone.hi)
-  const sweptAgain=cisd&&zone&&live&&(d>0?live.l<zone.floor:live.h>-zone.floor)
-  const just=recent?.end===bars.length-1
-  const active=zone||(just?recent:null)
-  const bias=showDaily(d)
-  let state=sweptAgain?'스윕 극값 이탈 · 관망':zone?(through?'경계 이탈 중 · 마감 대기':touched?'첫 터치 · 잠정 진입 후보':'첫 되돌림 대기'):
-    just?(recent.hit?'첫 터치 봉 마감 · 진입 후보':'FVG 무효'):
-    cisd?(setup?.breakIndex?'CISD 확정 · FVG 대기':setup?'스윕 확인 · CISD 종가 대기':'스윕 대기'):
-    setup?.breakIndex?'MSS 확인 · 3번째 봉 대기':setup?'스윕 확인 · MSS 대기':'스윕 대기'
-  $('price').textContent=fmt(last.c)
-  if(bias===-d)state='일봉 반대 · '+state.replace('잠정 진입 후보','관망').replace('진입 후보','관망')
-  else if(bias===d)state='일봉 일치 · '+state
-  else if(bias===null)state='일봉 미확인 · '+state
-  $('signal').textContent=side(d)+' · '+state
-  $('signal').style.color=bias===-d?'#ffbf69':color(d)
-  $('window').textContent=live?'진행봉 현재가 '+fmt(live.c)+' USDT · 10초 조회':'마감봉 기준'
+  const last=bars.at(-1),live=bars.live
   const range=z=>fmt(z.lo)+' – '+fmt(z.hi)
-  $('metrics').innerHTML=[['① 스윕 시각 (KST)',active||setup?time(bars[(active||setup).sweep].t):'—'],[cisd?'② CISD 기준 시가':'② MSS 돌파가',(active||setup)?fmt((active||setup).high.v*d):'—'],['③ FVG 구간',active?range(active):'—'],['첫 접촉 기준가',active&&!active.invalid?fmt(active.entry):'—']].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
-  if(cisd){
-    const focus=active||setup||recent
-    const valid=focus&&!focus.invalid
-    const extra=[['CISD 확정 (KST)',focus?.breakIndex!=null?time(bars[focus.breakIndex].t):'—'],
-      ['진입 대기 시작',focus?.ready!=null?time(bars[focus.ready].t):'—'],
-      ['손절 경계',valid?fmt(focus.floor*d)+(d>0?' 아래':' 위'):'—'],
-      ['대기 당시 목표',valid&&focus.target!=null?fmt(focus.target*d):'—']]
-    if(!active&&!setup&&recent)extra[0][0]='최근 CISD 확정 (KST)'
-    $('metrics').innerHTML+=extra.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
-  }
-  const shown=zones.filter(z=>(z.end??bars.length)>=start)
-  $('log').innerHTML=shown.slice(-8).reverse().map(z=>'<tr><td>'+time(bars[z.i].t)+'</td><td>'+range(z)+'</td><td>'+fmt(z.entry)+'</td><td>'+(z.hit?time(bars[z.end].t):z.invalid?'무효':z.end?'교체':state)+'</td></tr>').join('')||'<tr><td colspan="4">표시 구간에 조건을 충족한 FVG가 없습니다.</td></tr>'
+  document.querySelector('h3').textContent=$('method').value+' + FVG · 첫 되돌림 이력 (KST)'
+  $('price').textContent=fmt(last.c)
+  $('window').textContent=live?'진행봉 현재가 '+fmt(live.c)+' USDT · 10초 조회':'마감봉 기준'
+  const plans=[1,-1].map(d=>{
+    const {zones,zone,setup}=(cisd?cisdGaps:findGaps)(bars,n,d)
+    const recent=zones.at(-1)
+    const touched=zone&&live&&(d>0?live.l<=zone.hi:live.h>=zone.lo)
+    const through=touched&&(d>0?live.c<zone.lo:live.c>zone.hi)
+    const sweptAgain=cisd&&zone&&live&&(d>0?live.l<zone.floor:live.h>-zone.floor)
+    const just=recent?.end===bars.length-1
+    const active=zone||(just?recent:null)
+    let state=sweptAgain?'스윕 극값 이탈 · 관망':zone?(through?'경계 이탈 중 · 마감 대기':touched?'첫 터치 · 잠정 진입 후보':'첫 되돌림 대기'):
+      just?(recent.hit?'첫 터치 봉 마감 · 진입 후보':'FVG 무효'):
+      cisd?(setup?.breakIndex?'CISD 확정 · FVG 대기':setup?'스윕 확인 · CISD 종가 대기':'스윕 대기'):
+      setup?.breakIndex?'MSS 확인 · 3번째 봉 대기':setup?'스윕 확인 · MSS 대기':'스윕 대기'
+    if(bias===-d)state='일봉 반대 · '+state.replace('잠정 진입 후보','관망').replace('진입 후보','관망')
+    else if(bias===d)state='일봉 일치 · '+state
+    else if(bias===null)state='일봉 미확인 · '+state
+    let metrics=[['① 스윕 시각 (KST)',active||setup?time(bars[(active||setup).sweep].t):'—'],[cisd?'② CISD 기준 시가':'② MSS 돌파가',(active||setup)?fmt((active||setup).high.v*d):'—'],['③ FVG 구간',active?range(active):'—'],['첫 접촉 기준가',active&&!active.invalid?fmt(active.entry):'—']].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
+    if(cisd){
+      const focus=active||setup||recent
+      const valid=focus&&!focus.invalid
+      const extra=[['CISD 확정 (KST)',focus?.breakIndex!=null?time(bars[focus.breakIndex].t):'—'],
+        ['진입 대기 시작',focus?.ready!=null?time(bars[focus.ready].t):'—'],
+        ['손절 경계',valid?fmt(focus.floor*d)+(d>0?' 아래':' 위'):'—'],
+        ['대기 당시 목표',valid&&focus.target!=null?fmt(focus.target*d):'—']]
+      if(!active&&!setup&&recent)extra[0][0]='최근 CISD 확정 (KST)'
+      metrics+=extra.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
+    }
+    const shown=zones.filter(z=>(z.end??bars.length)>=start)
+    return {d,active,setup,shown,state,metrics}
+  })
+  const tag=d=>'<span style="color:'+color(d)+'">'+side(d)+'</span>'
+  $('signal').innerHTML=plans.map(({d,state})=>'<span style="display:block;color:'+(bias===-d?'#ffbf69':color(d))+'">'+side(d)+' · '+state+'</span>').join('')
+  $('metrics').innerHTML=plans.map(p=>'<div style="grid-column:1/-1">'+tag(p.d)+'</div>'+p.metrics).join('')
+  const history=plans.flatMap(({shown,d,state})=>shown.slice(-8).map(z=>({z,d,state})))
+  $('log').innerHTML=history.sort((a,b)=>b.z.i-a.z.i).map(({z,d,state})=>'<tr><td>'+tag(d)+' '+time(bars[z.i].t)+'</td><td>'+range(z)+'</td><td>'+fmt(z.entry)+'</td><td>'+(z.hit?time(bars[z.end].t):z.invalid?'무효':z.end?'교체':state)+'</td></tr>').join('')||'<tr><td colspan="4">표시 구간에 조건을 충족한 FVG가 없습니다.</td></tr>'
   const gaps=priceGaps(bars).filter(z=>z.i>=start||(!z.fill&&bars.slice(start).some(b=>b.l<=z.hi&&b.h>=z.lo)))
-  draw(bars,[],null,start,{shown,active,setup,d,gaps})
+  draw(bars,[],null,start,{plans,gaps})
 }
 
 function analyze(bars,n){
@@ -1022,8 +1027,11 @@ function draw(bars,events,watch,start,gap,liq){
   const step=right/list.length
   const levels=events.map(e=>e.v)
   if(watch)levels.push(watch.v)
-  if(gap)for(const z of gap.shown)levels.push(z.lo,z.hi)
-  if(gap?.active?.cisd||gap?.setup?.cisd)levels.push((gap.active||gap.setup).high.v*gap.d)
+  if(gap)for(const {shown,active,setup,d} of gap.plans){
+    for(const z of shown)levels.push(z.lo,z.hi)
+    const focus=active||setup
+    if(focus?.cisd)levels.push(focus.high.v*d)
+  }
   if(liq)levels.push(...liq.targets.map(t=>t.v),...liq.events.flatMap(z=>[z.lo,z.hi]))
   const hi=Math.max(...list.map(b=>b.h),...levels),lo=Math.min(...list.map(b=>b.l),...levels)
   const visibleBlocks=blocks.filter(z=>z.top>=lo&&z.bottom<=hi)
@@ -1063,7 +1071,6 @@ function draw(bars,events,watch,start,gap,liq){
     }
   }
   if(gap){
-    const {shown,active,d,setup}=gap,c=color(d)
     const labels=[]
     for(const z of gap.gaps.slice().reverse()){
       const a=Math.max(0,x(z.i-2)),end=z.fill==null?right:x(z.fill)
@@ -1078,21 +1085,24 @@ function draw(bars,events,watch,start,gap,liq){
         labels.push(mid)
       }
     }
-    for(const z of shown){
-      const a=Math.max(0,x(z.i-2)),end=z.end==null?right:x(z.end)
-      out+='<rect x="'+a+'" y="'+y(z.hi)+'" width="'+(end-a)+'" height="'+Math.max(1,y(z.lo)-y(z.hi))+'" fill="'+c+'" opacity="'+(z===active ? .29 : .12)+'"/>'
-      line(a,y(z.entry),end,y(z.entry),z.invalid?'#848991':c,'4 3')
-      if(z.hit)label(Math.max(7,end),d>0?y(bars[z.end].l)+15:y(bars[z.end].h)-9,d>0?'▲':'▼',c)
-    }
-    const focus=active||setup||shown.at(-1)
-    if(focus){
-      for(const [level,i,name] of [[focus.low,focus.sweep,'SWEEP'],[focus.high,focus.breakIndex??(focus.cisd?bars.length-1:null),focus.cisd?'CISD':'MSS']]){
-        if(i==null||i<start)continue
-        const a=Math.max(0,x(level.j)),v=y(level.v*d)
-        line(a,v,x(i),v,c)
-        label(Math.max(22,(a+x(i))/2),v+(name!=='SWEEP'?-6:14),name,c)
+    for(const {shown,active,d,setup} of gap.plans){
+      const c=color(d)
+      for(const z of shown){
+        const a=Math.max(0,x(z.i-2)),end=z.end==null?right:x(z.end)
+        out+='<rect x="'+a+'" y="'+y(z.hi)+'" width="'+(end-a)+'" height="'+Math.max(1,y(z.lo)-y(z.hi))+'" fill="'+c+'" opacity="'+(z===active ? .29 : .12)+'"/>'
+        line(a,y(z.entry),end,y(z.entry),z.invalid?'#848991':c,'4 3')
+        if(z.hit)label(Math.max(7,end),d>0?y(bars[z.end].l)+15:y(bars[z.end].h)-9,d>0?'▲':'▼',c)
       }
-      if(focus.entry!=null)label(Math.max(54,(focus.end==null?right:x(focus.end))-48),y(focus.entry)-6,focus.cisd?'CISD FVG':'MSS FVG',c,'end')
+      const focus=active||setup||shown.at(-1)
+      if(focus){
+        for(const [level,i,name] of [[focus.low,focus.sweep,'SWEEP'],[focus.high,focus.breakIndex??(focus.cisd?bars.length-1:null),focus.cisd?'CISD':'MSS']]){
+          if(i==null||i<start)continue
+          const a=Math.max(0,x(level.j)),v=y(level.v*d)
+          line(a,v,x(i),v,c)
+          label(Math.max(22,(a+x(i))/2),v+(name!=='SWEEP'?-6:14),name,c)
+        }
+        if(focus.entry!=null)label(Math.max(54,(focus.end==null?right:x(focus.end))-48),y(focus.entry)+(d>0?-6:14),side(d)+(focus.cisd?' CISD FVG':' MSS FVG'),c,'end')
+      }
     }
   }
   if(liq){
@@ -1289,7 +1299,7 @@ async function refresh(){
 $('coins').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key){coin=key;render()}}
 $('frames').onclick=e=>{const key=e.target.closest('button')?.dataset.key;if(key&&key!==tf){tf=key;$('minute').checked=false;data={};render();refresh()}}
 $('model').onchange=()=>{$('strictSMT').parentElement.hidden=$('model').value!=='classic';render()}
-$('flow').onchange=$('ob').onchange=$('strictSMT').onchange=$('minute').onchange=$('peer').onchange=$('method').onchange=$('bias').onchange=$('depth').onchange=$('range').onchange=render
+$('flow').onchange=$('ob').onchange=$('strictSMT').onchange=$('minute').onchange=$('peer').onchange=$('method').onchange=$('depth').onchange=$('range').onchange=render
 let layoutWidth=document.documentElement.clientWidth
 window.onresize=()=>{
   const width=document.documentElement.clientWidth
@@ -1299,7 +1309,7 @@ window.onresize=()=>{
 }
 $('reload').onclick=refresh
 const settingsKey='turtlesoup.menus.v1'
-const controls=['depth','range','method','bias','peer','model','minute','strictSMT','ob','flow']
+const controls=['depth','range','method','peer','model','minute','strictSMT','ob','flow']
 function saveMenus(){
   const saved={coin,tf,tab:liquidityMode?'liquidity':fvgMode?'fvg':'choch'}
   for(const id of controls){
